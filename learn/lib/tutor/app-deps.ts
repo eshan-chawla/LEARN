@@ -1,6 +1,7 @@
 import { callAskAiModel } from '@/lib/ask-ai/chat-provider';
 import type { AskAiModel } from '@/lib/ask-ai/models';
 import { searchModalRetrieval } from '@/lib/retrieval/modal-client';
+import { makeCritic } from '@/lib/tutor/critic';
 import type { CritiqueFn } from '@/lib/tutor/critic-types';
 import type { TutorDeps } from '@/lib/tutor/pipeline';
 
@@ -18,15 +19,22 @@ export function makeComplete(model: AskAiModel) {
   };
 }
 
+/** The grounding & integrity Critic (lib/tutor/critic.ts) on `model`, in JSON mode. */
+export function makeModelCritic(model: AskAiModel): CritiqueFn {
+  const complete = makeComplete(model);
+  return makeCritic((prompt) => complete(prompt, { json: true }));
+}
+
 /**
  * Production dependencies for runTutorTurn: shared by /api/tutor and the eval runners so both
- * exercise the same model and retrieval calls. `critique` stays undefined until the Critic
- * (lib/tutor/critic.ts, J2) is merged; then pass makeCritic(...) here.
+ * exercise the same model and retrieval calls. The Critic runs on the system model unless a
+ * caller passes its own; the pipeline still only calls it when `config.critic` is true and
+ * there are retrieved excerpts to check against.
  */
 export function createTutorDeps(opts: { model: AskAiModel; critique?: CritiqueFn }): TutorDeps {
   return {
     complete: makeComplete(opts.model),
     retrieve: async (request) => (await searchModalRetrieval(request)).hits,
-    critique: opts.critique,
+    critique: opts.critique ?? makeModelCritic(opts.model),
   };
 }
