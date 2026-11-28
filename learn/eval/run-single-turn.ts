@@ -9,10 +9,9 @@ import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { normalizeAskAiModel, DEFAULT_ASK_AI_MODEL } from '@/lib/ask-ai/models';
 import type { RetrievalHit } from '@/lib/retrieval/types';
-import type { CritiqueFn } from '@/lib/tutor/critic-types';
 import { loadConceptGraph } from '@/lib/tutor/graph-io';
 import { createSession, runTutorTurn } from '@/lib/tutor/pipeline';
-import { ABLATIONS, createEvalDeps, makeComplete, type AblationId } from '@/eval/configs';
+import { ABLATIONS, createEvalDeps, makeComplete, makeModelCritic, type AblationId } from '@/eval/configs';
 import { appendJsonl, newRunId, readJsonl, repoPath } from '@/eval/io';
 import { judgeCorrectness } from '@/eval/judge';
 import {
@@ -27,15 +26,11 @@ import {
   type SingleTurnItem,
 } from '@/eval/single-turn-metrics';
 
-/** Wire these once lib/tutor/critic.ts (J2) is merged:
- *  - SYSTEM_CRITIC: the critic inside the system under test (A3), on the system model:
- *      makeCritic((p) => makeComplete(model)(p, { json: true }))
- *  - EVALUATOR_CRITIC: faithfulness measurement for every config, on the *judge* model, so A3
- *    is not graded by the same critic that already revised its answers:
- *      makeCritic((p) => makeComplete(judgeModel)(p, { json: true })) */
-const SYSTEM_CRITIC: CritiqueFn | undefined = undefined;
-const EVALUATOR_CRITIC: CritiqueFn | undefined = undefined;
-
+/** Two critics, deliberately on different models:
+ *  - system critic: the Critic inside the system under test (A3), on the system model. It comes
+ *    from createEvalDeps, exactly as in the app; the pipeline only calls it when config.critic.
+ *  - evaluator critic: faithfulness measurement for every config, on the *judge* model, so A3
+ *    is not graded by the same critic that already revised its answers. */
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -53,7 +48,6 @@ async function main() {
   const judgeModel = normalizeAskAiModel(values['judge-model'], 'gemini-2.5-flash');
   const classId = process.env.EVAL_CLASS_ID ?? '';
   if (config.rag !== 'none' && !classId) throw new Error('Set EVAL_CLASS_ID in .env.local (class with the lecture PDFs).');
-  if (config.critic && !SYSTEM_CRITIC) console.warn(`[warn] ${configId} has critic=true but no critic is wired yet (J2); running without it.`);
 
   const graph = loadConceptGraph(repoPath('data', 'concept_graph', 'dl_course.json'));
   const allItems = readJsonl<SingleTurnItem>(repoPath('data', 'benchmark', 'single_turn.jsonl'));
@@ -61,13 +55,14 @@ async function main() {
   const runId = newRunId(configId);
   const outPath = repoPath('results', 'single_turn', `${runId}.jsonl`);
   const judge = makeComplete(judgeModel);
+  const evaluatorCritic = makeModelCritic(judgeModel);
   const scored: ScoredRow[] = [];
   let infrastructureFailures = 0;
   let warningCount = 0;
 
   for (const item of items) {
     let hits: RetrievalHit[] = [];
-    const base = createEvalDeps({ model, classId, critique: SYSTEM_CRITIC });
+    const base = createEvalDeps({ model, classId });
     const deps = { ...base, retrieve: async (request: Parameters<typeof base.retrieve>[0]) => (hits = await base.retrieve(request)) };
     const started = performance.now();
     try {
@@ -88,8 +83,8 @@ async function main() {
           ? await judgeCorrectness({ question: item.question, goldAnswer: item.gold_answer, answer: result.reply }, (p) => judge(p, { json: true }))
           : null;
       const evaluation =
-        EVALUATOR_CRITIC && result.excerpts.length > 0
-          ? await EVALUATOR_CRITIC({ question: item.question, answer: result.reply, excerpts: result.excerpts })
+        result.excerpts.length > 0
+          ? await evaluatorCritic({ question: item.question, answer: result.reply, excerpts: result.excerpts })
           : null;
       const row: ScoredRow = {
         itemType: item.type,
@@ -119,8 +114,9 @@ async function main() {
   const summary = {
     runId, config: configId, configFlags: config, model, judgeModel, items: items.length,
     failed: items.length - scored.length, infrastructureFailures, warnings: warningCount,
-    // An A3 file with criticWired=false is really A2: never report it as A3.
-    criticWired: Boolean(SYSTEM_CRITIC), evaluatorCriticWired: Boolean(EVALUATOR_CRITIC),
+    // Kept for comparability with result files written before the Critic was wired (those A3 files
+    // have criticWired=false and are really A2). From here on both critics always run.
+    criticWired: true, evaluatorCriticWired: true,
     ...summarize(scored),
   };
   writeFileSync(repoPath('results', 'single_turn', `${runId}.summary.json`), `${JSON.stringify(summary, null, 2)}\n`);

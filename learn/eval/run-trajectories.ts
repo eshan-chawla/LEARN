@@ -14,7 +14,6 @@ import { parseArgs } from 'node:util';
 import { callAskAiModel } from '@/lib/ask-ai/chat-provider';
 import { DEFAULT_ASK_AI_MODEL, normalizeAskAiModel, type AskAiModel } from '@/lib/ask-ai/models';
 import type { ConceptGraph } from '@/lib/tutor/concept-graph';
-import type { CritiqueFn } from '@/lib/tutor/critic-types';
 import { loadConceptGraph } from '@/lib/tutor/graph-io';
 import { createSession, runTutorTurn, type MemoryMode, type RagMode, type TutorConfig, type TutorDeps } from '@/lib/tutor/pipeline';
 import { createEvalDeps } from '@/eval/configs';
@@ -35,13 +34,6 @@ export const MEMORY_CONDITIONS: Record<MemoryMode, string> = {
 
 /** Temperature of the LLM-simulated student (the tutor itself runs at temperature 0). */
 export const SIM_TEMPERATURE = 0.7;
-
-/**
- * Wire once lib/tutor/critic.ts (J2) is merged into this branch's base:
- *   makeCritic((p) => makeComplete(model)(p, { json: true }))
- * Until then critic=on runs without a critic and the summary records criticWired=false.
- */
-const SYSTEM_CRITIC: CritiqueFn | undefined = undefined;
 
 export interface RunTrajectoryOptions {
   runId: string;
@@ -178,7 +170,6 @@ async function main() {
   const model = normalizeAskAiModel(values.model, DEFAULT_ASK_AI_MODEL);
   const classId = process.env.EVAL_CLASS_ID ?? '';
   if (rag !== 'none' && !classId) throw new Error('Set EVAL_CLASS_ID in .env.local (class with the lecture PDFs), or pass --rag none.');
-  if (values.critic && !SYSTEM_CRITIC) console.warn('[warn] --critic set but no critic is wired yet (J2); running without it.');
 
   const graph = loadConceptGraph(repoPath('data', 'concept_graph', 'dl_course.json'));
   let personas = loadPersonas(repoPath('data', 'benchmark', 'trajectories'));
@@ -189,7 +180,8 @@ async function main() {
 
   const runId = values['run-id'] ?? newRunId(`traj-${sim}-s${seed}`);
   const outPath = repoPath('results', 'trajectories', `${runId}.jsonl`);
-  const deps = createEvalDeps({ model, classId, critique: values.critic ? SYSTEM_CRITIC : undefined });
+  // The Critic comes with the deps (system model); the pipeline only calls it when --critic is set.
+  const deps = createEvalDeps({ model, classId });
   const simComplete = sim === 'llm' ? makeSimComplete(model) : undefined;
 
   for (const memory of memories) {
@@ -215,8 +207,7 @@ async function main() {
   const summary = {
     runId,
     flags: { memory: memories, rag, critic: values.critic, sim, seed, model, personas: personas.map((p) => p.id) },
-    // A critic=on file with criticWired=false did not run a critic: never report it as critic-on.
-    criticWired: Boolean(values.critic && SYSTEM_CRITIC),
+    criticWired: Boolean(values.critic),
     conditions: summarizeRows(readJsonl<TrajectoryTurnLog>(outPath), seed),
   };
   writeFileSync(repoPath('results', 'trajectories', `${runId}.summary.json`), `${JSON.stringify(summary, null, 2)}\n`);
