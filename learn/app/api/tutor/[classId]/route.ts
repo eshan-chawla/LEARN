@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_ASK_AI_MODEL, normalizeAskAiModel } from '@/lib/ask-ai/models';
-import { createSupabaseClient } from '@/lib/supabase';
+import { authenticate } from '@/lib/auth/route-auth';
 import { masteryView, parseTutorRequest } from '@/lib/tutor/api';
 import { createTutorDeps } from '@/lib/tutor/app-deps';
 import { handleTutorTurn } from '@/lib/tutor/session-store';
@@ -13,16 +12,6 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 type RouteContext = { params: Promise<{ classId: string }> };
-
-/** Resolves the caller from the bearer token; the returned client carries it, so RLS applies. */
-async function authenticate(request: NextRequest): Promise<{ client: SupabaseClient; userId: string } | null> {
-  const header = request.headers.get('authorization');
-  const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : '';
-  if (!token) return null;
-  const client = createSupabaseClient(token);
-  const { data, error } = await client.auth.getUser(token);
-  return error || !data.user ? null : { client, userId: data.user.id };
-}
 
 const unauthorized = () => NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

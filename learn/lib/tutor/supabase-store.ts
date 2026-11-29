@@ -82,6 +82,9 @@ export function createSupabaseTutorStore(client: SupabaseClient): TutorStore {
         diagnosis: event.diagnosis ?? {},
         decision: event.decision ?? {},
         mastery_after: event.masteryAfter,
+        // Only sent for non-tutor evidence: the column (07_GRAPH_AUTHORING.sql) defaults to 'tutor',
+        // so tutor turns keep logging on databases where 07 has not been applied yet.
+        ...(event.source && event.source !== 'tutor' ? { source: event.source } : {}),
       });
       if (error) throw new Error(error.message);
     },

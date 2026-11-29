@@ -34,6 +34,8 @@ export interface TutorEvent {
   diagnosis: unknown;
   decision: unknown;
   masteryAfter: Record<string, number>;
+  /** Where the evidence came from (learner_events.source, added in 07). Omitted means 'tutor'. */
+  source?: 'tutor' | 'quiz';
 }
 
 export interface TutorStore {
@@ -79,6 +81,93 @@ export function masterySnapshot(state: LearnerState): Record<string, number> {
   return Object.fromEntries(Object.entries(state.concepts).map(([id, c]) => [id, Number(c.mastery.toFixed(4))]));
 }
 
+/** What a caller of withLearnerState hands back: the new state, what to log, and its own result. */
+export interface LearnerStateMutation<T> {
+  state: LearnerState;
+  /** Omit to keep the stored tutor context (history, summary, pending probe) unchanged. */
+  tutorContext?: TutorContext;
+  event: { diagnosis: unknown; decision: unknown; source?: TutorEvent['source'] };
+  result: T;
+}
+
+export interface LearnerStateContext {
+  graph: ConceptGraph;
+  graphId: string;
+  spec: ConceptGraphSpec;
+  /** The stored state and tutor context, re-aligned to the active graph (fresh if none). */
+  session: TutorSession;
+}
+
+export type LearnerStateOutcome<T> =
+  | {
+      status: 'ok';
+      result: T;
+      graphId: string;
+      spec: ConceptGraphSpec;
+      /** The state before the mutation (re-aligned) and after it, e.g. for mastery deltas. */
+      before: LearnerState;
+      after: LearnerState;
+      /** Set when the state was saved but the event log write failed (non-fatal). */
+      eventError: string | null;
+    }
+  | { status: 'no_graph' }
+  | { status: 'conflict' };
+
+/**
+ * The one place learner state is written: load the active graph and the stored state → let the
+ * caller compute the next state → save with optimistic concurrency → append the event. Both the
+ * tutor and the quiz go through here, so their evidence accumulates in the same learner model.
+ */
+export async function withLearnerState<T>(
+  store: TutorStore,
+  args: { userId: string; classId: string },
+  mutate: (context: LearnerStateContext) => Promise<LearnerStateMutation<T>>
+): Promise<LearnerStateOutcome<T>> {
+  const active = await store.loadActiveGraph(args.classId);
+  if (!active) return { status: 'no_graph' };
+  const graph = new ConceptGraph(active.spec);
+
+  const stored = await store.loadLearnerState(args.userId, args.classId);
+  const session = restoreSession(stored, graph);
+  const before = structuredClone(session.state);
+  const mutation = await mutate({ graph, graphId: active.id, spec: active.spec, session });
+
+  const saved = await store.saveLearnerState(
+    args.userId,
+    args.classId,
+    {
+      graphId: active.id,
+      state: mutation.state,
+      tutorContext: mutation.tutorContext ?? {
+        history: session.history.slice(-STORED_HISTORY_TURNS),
+        summary: session.summary,
+        pendingProbe: session.pendingProbe,
+      },
+    },
+    stored?.updatedAt ?? null
+  );
+  if (saved === 'conflict') return { status: 'conflict' };
+
+  let eventError: string | null = null;
+  try {
+    await store.appendEvent({
+      userId: args.userId,
+      classId: args.classId,
+      graphId: active.id,
+      turn: mutation.state.turn,
+      diagnosis: mutation.event.diagnosis,
+      decision: mutation.event.decision,
+      masteryAfter: masterySnapshot(mutation.state),
+      ...(mutation.event.source && mutation.event.source !== 'tutor' ? { source: mutation.event.source } : {}),
+    });
+  } catch (error) {
+    // The state is already saved; a missing log row must not turn the reply into an error.
+    eventError = error instanceof Error ? error.message : String(error);
+  }
+
+  return { status: 'ok', result: mutation.result, graphId: active.id, spec: active.spec, before, after: mutation.state, eventError };
+}
+
 /** Load → run one structured tutor turn → save with optimistic concurrency → log the event. */
 export async function handleTutorTurn(
   store: TutorStore,
@@ -86,47 +175,25 @@ export async function handleTutorTurn(
   deps: TutorDeps,
   config: TutorConfig = appTutorConfig()
 ): Promise<TutorTurnOutcome> {
-  const active = await store.loadActiveGraph(args.classId);
-  if (!active) return { status: 'no_graph' };
-  const graph = new ConceptGraph(active.spec);
-
-  const stored = await store.loadLearnerState(args.userId, args.classId);
-  const result = await runTutorTurn(
-    { classId: args.classId, graph, session: restoreSession(stored, graph), studentMessage: args.message },
-    config,
-    deps
-  );
-
-  const saved = await store.saveLearnerState(
-    args.userId,
-    args.classId,
-    {
-      graphId: active.id,
+  const outcome = await withLearnerState(store, args, async ({ graph, session }) => {
+    const result = await runTutorTurn(
+      { classId: args.classId, graph, session, studentMessage: args.message },
+      config,
+      deps
+    );
+    return {
       state: result.session.state,
       tutorContext: {
         history: result.session.history.slice(-STORED_HISTORY_TURNS),
         summary: result.session.summary,
         pendingProbe: result.session.pendingProbe,
       },
-    },
-    stored?.updatedAt ?? null
-  );
-  if (saved === 'conflict') return { status: 'conflict' };
+      event: { diagnosis: result.diagnosis, decision: result.decision },
+      result,
+    };
+  });
+  if (outcome.status !== 'ok') return outcome;
 
-  try {
-    await store.appendEvent({
-      userId: args.userId,
-      classId: args.classId,
-      graphId: active.id,
-      turn: result.session.state.turn,
-      diagnosis: result.diagnosis,
-      decision: result.decision,
-      masteryAfter: masterySnapshot(result.session.state),
-    });
-  } catch (error) {
-    // The state is already saved; a missing log row must not turn the reply into an error.
-    result.warnings.push(`Event log write failed: ${error instanceof Error ? error.message : String(error)}`);
-  }
-
-  return { status: 'ok', result, graph: active.spec };
+  if (outcome.eventError) outcome.result.warnings.push(`Event log write failed: ${outcome.eventError}`);
+  return { status: 'ok', result: outcome.result, graph: outcome.spec };
 }
