@@ -13,6 +13,7 @@ Run these SQL scripts in order in your **Supabase Dashboard → SQL Editor**:
 | 4 | `04_REPLACE_USER_CLASS_ROLES.sql` | Apply on existing databases to replace boolean edit access with `owner` / `manager` / `student` roles |
 | 5 | `05_NOTES_PER_USER_MARKDOWN.sql` | Apply on existing databases to convert shared class notes into per-user markdown notes |
 | 6 | `06_LEARNER_STATE.sql` | Adds the structured learner model: versioned per-class concept graphs, per-student learner state, and an append-only tutor event log |
+| 7 | `07_GRAPH_AUTHORING.sql` | Adds instructor graph authoring and quizzes: editor-only graph drafts with an atomic `publish_concept_graph()`, an instructor-approved multiple-choice question bank (students reach it only through `quiz_items_for_class()` / `check_quiz_answer()`), quiz attempts, and `learner_events.source`. Requires 06; safe to re-run |
 
 ---
 

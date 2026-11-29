@@ -60,6 +60,25 @@ describe('createSupabaseTutorStore.saveLearnerState', () => {
   });
 });
 
+describe('createSupabaseTutorStore.appendEvent', () => {
+  const EVENT = { userId: 'u', classId: 'c', graphId: 'g1', turn: 2, diagnosis: {}, decision: {}, masteryAfter: { a: 0.5 } };
+  const inserted = (calls: Array<[string, ...unknown[]]>) =>
+    calls.find(([method]) => method === 'insert')![1] as Record<string, unknown>;
+
+  it('omits source for tutor turns so databases without migration 07 keep logging', async () => {
+    const { client, calls } = fakeClient({ data: null, error: null });
+    await createSupabaseTutorStore(client).appendEvent({ ...EVENT, source: 'tutor' });
+    expect(inserted(calls)).not.toHaveProperty('source');
+    expect(inserted(calls)).toMatchObject({ graph_id: 'g1', turn: 2, mastery_after: { a: 0.5 } });
+  });
+
+  it('records the source for quiz evidence', async () => {
+    const { client, calls } = fakeClient({ data: null, error: null });
+    await createSupabaseTutorStore(client).appendEvent({ ...EVENT, source: 'quiz' });
+    expect(inserted(calls)).toMatchObject({ source: 'quiz' });
+  });
+});
+
 describe('createSupabaseTutorStore loaders', () => {
   it('maps the learner_states row to StoredLearnerState', async () => {
     const { client } = fakeClient({

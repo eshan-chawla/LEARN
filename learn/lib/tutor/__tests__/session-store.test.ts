@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createInitialState } from '@/lib/tutor/learner-state';
+import { applyTurn, createInitialState } from '@/lib/tutor/learner-state';
 import type { TutorDeps } from '@/lib/tutor/pipeline';
 import {
   appTutorConfig,
   handleTutorTurn,
+  withLearnerState,
   type StoredLearnerState,
   type TutorEvent,
   type TutorStore,
@@ -136,6 +137,70 @@ describe('handleTutorTurn', () => {
     const history = current()!.tutorContext.history;
     expect(history).toHaveLength(6);
     expect(history.at(-2)).toEqual({ role: 'student', content: 'message 4' });
+  });
+});
+
+describe('withLearnerState', () => {
+  const quizMutation =
+    (correct: boolean) =>
+    async ({ graph, session }: Parameters<Parameters<typeof withLearnerState>[2]>[0]) => ({
+      state: applyTurn(session.state, graph, [{ conceptId: 'chain_rule', correct, confidence: 1 }]),
+      event: { diagnosis: { source: 'quiz' }, decision: { itemId: 'q1' }, source: 'quiz' as const },
+      result: 'graded',
+    });
+
+  it('keeps the stored tutor context when the mutation does not replace it', async () => {
+    const context = { history: [{ role: 'student' as const, content: 'earlier' }], summary: 's', pendingProbe: { conceptId: 'chain_rule', misconceptionId: null } };
+    const { store, current, events } = memoryStore(
+      { id: 'g1', spec: MINI_SPEC },
+      { graphId: 'g1', state: createInitialState(new ConceptGraph(MINI_SPEC)), tutorContext: context, updatedAt: 't0' }
+    );
+
+    const outcome = await withLearnerState(store, { userId: USER, classId: CLASS }, quizMutation(true));
+
+    expect(outcome.status).toBe('ok');
+    if (outcome.status !== 'ok') return;
+    expect(outcome.result).toBe('graded');
+    expect(outcome.after.concepts.chain_rule.mastery).toBeGreaterThan(outcome.before.concepts.chain_rule.mastery);
+    expect(current()!.tutorContext).toEqual(context);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ source: 'quiz', graphId: 'g1', turn: 1, decision: { itemId: 'q1' } });
+  });
+
+  it('does not mutate the before snapshot', async () => {
+    const { store } = memoryStore({ id: 'g1', spec: MINI_SPEC });
+    const outcome = await withLearnerState(store, { userId: USER, classId: CLASS }, async ({ graph, session }) => {
+      session.state.concepts.chain_rule.mastery = 0.99;
+      return { state: applyTurn(session.state, graph, []), event: { diagnosis: {}, decision: {} }, result: null };
+    });
+    expect(outcome.status === 'ok' && outcome.before.concepts.chain_rule.mastery).toBe(MINI_SPEC.defaults.bkt.pInit);
+  });
+
+  it('reports an event-log failure without failing the save', async () => {
+    const { store, current } = memoryStore({ id: 'g1', spec: MINI_SPEC });
+    store.appendEvent = async () => {
+      throw new Error('log down');
+    };
+    const outcome = await withLearnerState(store, { userId: USER, classId: CLASS }, quizMutation(false));
+    expect(outcome).toMatchObject({ status: 'ok', eventError: 'log down' });
+    expect(current()!.state.concepts.chain_rule.observations).toBe(1);
+  });
+
+  it('returns conflict and logs nothing when another write landed first', async () => {
+    const { store, events } = memoryStore({ id: 'g1', spec: MINI_SPEC });
+    const [a, b] = await Promise.all([
+      withLearnerState(store, { userId: USER, classId: CLASS }, quizMutation(true)),
+      withLearnerState(store, { userId: USER, classId: CLASS }, quizMutation(false)),
+    ]);
+    expect([a.status, b.status].sort()).toEqual(['conflict', 'ok']);
+    expect(events).toHaveLength(1);
+  });
+
+  it('returns no_graph without calling the mutation', async () => {
+    const { store } = memoryStore(null);
+    const mutate = vi.fn();
+    expect(await withLearnerState(store, { userId: USER, classId: CLASS }, mutate)).toEqual({ status: 'no_graph' });
+    expect(mutate).not.toHaveBeenCalled();
   });
 });
 
