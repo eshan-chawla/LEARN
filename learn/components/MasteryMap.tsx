@@ -12,18 +12,39 @@ const STATUS_STYLE: Record<ConceptStatus, { fill: string; stroke: string; label:
   misconception: { fill: '#fecdd3', stroke: '#e11d48', label: 'Misconception' },
 };
 
+const READY_STROKE = '#0284c7';
+
 interface MasteryMapProps {
   spec: ConceptGraphSpec;
   mastery: MasteryView;
   /** Concepts the tutor is currently working on (target / probed prerequisite). */
   highlight?: string[];
+  /** Concepts to pulse briefly (e.g. just mastered in a quiz). */
+  pulse?: string[];
+  /** Concept selected in the map (drawn with a thick outline). */
+  selected?: string | null;
   onConceptClick?: (conceptId: string) => void;
 }
 
+/**
+ * Ready to learn (zone of proximal development): not mastered and every prerequisite mastered.
+ * Mirrors isInZpd() in lib/tutor/policy.ts, computed from the mastery view.
+ */
+export function readyConcepts(spec: ConceptGraphSpec, mastery: MasteryView): Set<string> {
+  const isMastered = (id: string) => mastery[id]?.status === 'mastered';
+  const prerequisites = new Map<string, string[]>();
+  for (const edge of spec.edges) prerequisites.set(edge.to, [...(prerequisites.get(edge.to) ?? []), edge.from]);
+  return new Set(
+    spec.concepts.map((c) => c.id).filter((id) => !isMastered(id) && (prerequisites.get(id) ?? []).every(isMastered))
+  );
+}
+
 /** Prerequisite DAG, left (foundations) to right (advanced), colored by learner status. */
-export function MasteryMap({ spec, mastery, highlight = [], onConceptClick }: MasteryMapProps) {
+export function MasteryMap({ spec, mastery, highlight = [], pulse = [], selected = null, onConceptClick }: MasteryMapProps) {
   const names = useMemo(() => new Map(spec.concepts.map((c) => [c.id, c.name])), [spec]);
+  const ready = useMemo(() => readyConcepts(spec, mastery), [spec, mastery]);
   const focus = new Set(highlight);
+  const pulsing = new Set(pulse);
 
   return (
     <div>
@@ -34,14 +55,18 @@ export function MasteryMap({ spec, mastery, highlight = [], onConceptClick }: Ma
         appearance={(id) => {
           const view = mastery[id] ?? { mastery: 0, status: 'unknown' as const };
           const style = STATUS_STYLE[view.status];
-          const isFocus = focus.has(id);
+          const isFocus = focus.has(id) || selected === id;
+          // Misconceptions keep their red outline; "ready" marks unassessed/learning concepts.
+          const isReady = ready.has(id) && (view.status === 'unknown' || view.status === 'learning');
           return {
             fill: style.fill,
             fillOpacity: 0.35 + 0.65 * view.mastery,
-            stroke: isFocus ? '#0284c7' : style.stroke,
-            strokeWidth: isFocus ? 3 : 1.2,
+            stroke: isFocus || isReady ? READY_STROKE : style.stroke,
+            strokeWidth: isFocus ? 3 : isReady ? 1.8 : 1.2,
+            dashed: isReady && !isFocus,
             progress: view.mastery,
-            title: `${names.get(id) ?? id}: ${style.label}, mastery ${view.mastery.toFixed(2)}`,
+            pulse: pulsing.has(id),
+            title: `${names.get(id) ?? id}: ${style.label}${isReady ? ', ready to learn' : ''}, mastery ${view.mastery.toFixed(2)}`,
           };
         }}
       />
@@ -55,6 +80,10 @@ export function MasteryMap({ spec, mastery, highlight = [], onConceptClick }: Ma
             {STATUS_STYLE[status].label}
           </li>
         ))}
+        <li className="flex items-center gap-1.5">
+          <span className="inline-block h-3 w-3 rounded border-2 border-dashed border-sky-600" />
+          Ready to learn
+        </li>
         <li className="flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded border-2 border-sky-600" />
           Current focus

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { ConceptDagView } from '@/components/ConceptDagView';
 import { GraphEditor } from '@/components/graph-editor/GraphEditor';
+import { QuestionBank } from '@/components/graph-editor/QuestionBank';
 import { downloadJson, useAuthoringApi } from '@/components/graph-editor/useAuthoringApi';
 import type { DraftRow, GraphOverview } from '@/lib/graph-authoring/service';
 
@@ -13,6 +14,9 @@ interface ConceptGraphWorkspaceProps {
 }
 
 const SOURCE_LABEL: Record<DraftRow['source'], string> = { manual: 'Manual', ai: 'AI draft', import: 'Imported' };
+const POLL_MS = 5000;
+/** An AI draft still generating after this long has probably been killed (Modal timeout is 15 min). */
+const STALLED_MS = 20 * 60 * 1000;
 
 function formatDate(value: string) {
   const date = new Date(value);
@@ -32,6 +36,10 @@ export function ConceptGraphWorkspace({ classId, className, getAccessToken }: Co
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [tab, setTab] = useState<'graph' | 'questions'>('graph');
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiMode, setAiMode] = useState<'new' | 'extend'>('extend');
+  const generatingIds = useRef<Set<string>>(new Set());
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -47,6 +55,33 @@ export function ConceptGraphWorkspace({ classId, className, getAccessToken }: Co
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Poll while an AI draft is generating; announce when one becomes ready.
+  const generating = (overview?.drafts ?? []).filter((d) => d.status === 'generating');
+  const hasGenerating = generating.length > 0;
+  useEffect(() => {
+    if (!hasGenerating || openDraft) return;
+    const timer = setInterval(() => void refresh(), POLL_MS);
+    return () => clearInterval(timer);
+  }, [hasGenerating, openDraft, refresh]);
+  useEffect(() => {
+    const drafts = overview?.drafts ?? [];
+    const finished = drafts.filter((d) => generatingIds.current.has(d.id) && d.status !== 'generating');
+    if (finished.length > 0) {
+      const ready = finished.find((d) => d.status === 'ready');
+      if (ready) setNotice(`Your AI draft is ready to review (${ready.conceptCount} concepts). Open it below.`);
+      else setError(`The AI draft failed${finished[0].errorMessage ? `: ${finished[0].errorMessage}` : '.'}`);
+    }
+    generatingIds.current = new Set(drafts.filter((d) => d.status === 'generating').map((d) => d.id));
+  }, [overview]);
+
+  const startAiDraft = () =>
+    run(async () => {
+      await api('POST', '/drafts/ai', { mode: aiMode });
+      setAiOpen(false);
+      setNotice('Drafting a graph from your lecture PDFs. This usually takes 1–5 minutes; you can leave this page.');
+      await refresh();
+    });
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -125,8 +160,35 @@ export function ConceptGraphWorkspace({ classId, className, getAccessToken }: Co
 
   return (
     <div className="space-y-6">
+      <div className="flex gap-1 border-b border-stone-200" role="tablist">
+        {(['graph', 'questions'] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
+              tab === key ? 'border-sky-700 text-sky-800' : 'border-transparent text-stone-600 hover:text-slate-900'
+            }`}
+          >
+            {key === 'graph' ? 'Graph' : 'Quiz questions'}
+          </button>
+        ))}
+      </div>
       {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200">{error}</p>}
       {notice && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 ring-1 ring-emerald-200">{notice}</p>}
+
+      {tab === 'questions' ? (
+        active ? (
+          <QuestionBank classId={classId} spec={active.spec} getAccessToken={getAccessToken} />
+        ) : (
+          <p className="rounded-2xl border border-stone-200 bg-white p-6 text-sm text-stone-700">
+            Publish a concept graph first. Questions are attached to the concepts of the published graph.
+          </p>
+        )
+      ) : (
+      <>
 
       <section className="rounded-[24px] border border-stone-200 bg-white/80 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -160,6 +222,18 @@ export function ConceptGraphWorkspace({ classId, className, getAccessToken }: Co
             )}
             <button
               type="button"
+              disabled={busy || hasGenerating}
+              onClick={() => {
+                setAiMode(active ? 'extend' : 'new');
+                setAiOpen((open) => !open);
+              }}
+              title={hasGenerating ? 'An AI draft is already being generated' : undefined}
+              className="rounded-xl bg-violet-700 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            >
+              Draft with AI…
+            </button>
+            <button
+              type="button"
               disabled={busy}
               onClick={() => void createDraft({ from: 'empty', course: active?.spec.course ?? className })}
               className="rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-sm text-slate-900 disabled:opacity-40"
@@ -177,6 +251,49 @@ export function ConceptGraphWorkspace({ classId, className, getAccessToken }: Co
             <input ref={fileInput} type="file" accept="application/json,.json" className="hidden" onChange={(event) => void importFile(event)} />
           </div>
         </div>
+        {aiOpen && (
+          <div className="mt-4 space-y-3 rounded-2xl border border-violet-200 bg-violet-50/60 p-4 text-sm">
+            <p className="text-violet-950">
+              The AI reads this class’s processed lecture PDFs and drafts concepts, keywords, common misconceptions and prerequisites. You review
+              the draft before anything reaches students.
+            </p>
+            <fieldset className="space-y-2">
+              <legend className="sr-only">Draft mode</legend>
+              <label className={`flex items-start gap-2 ${active ? '' : 'opacity-50'}`}>
+                <input type="radio" name="ai-mode" disabled={!active} checked={aiMode === 'extend'} onChange={() => setAiMode('extend')} className="mt-1" />
+                <span>
+                  <span className="font-medium text-slate-950">Extend the published graph</span>
+                  <span className="block text-xs text-stone-600">
+                    Keeps every existing concept and prerequisite; adds new concepts and links, and fills in missing keywords and misconceptions.
+                    Students keep their mastery.
+                  </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2">
+                <input type="radio" name="ai-mode" checked={aiMode === 'new'} onChange={() => setAiMode('new')} className="mt-1" />
+                <span>
+                  <span className="font-medium text-slate-950">Draft a new graph</span>
+                  <span className="block text-xs text-stone-600">
+                    Starts from scratch.{active ? ' Publishing it replaces the current graph; mastery for concept ids that disappear is dropped.' : ''}
+                  </span>
+                </span>
+              </label>
+            </fieldset>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void startAiDraft()}
+                className="rounded-xl bg-violet-700 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40"
+              >
+                Start drafting
+              </button>
+              <button type="button" onClick={() => setAiOpen(false)} className="rounded-xl px-3.5 py-2 text-sm text-stone-600 hover:bg-stone-100">
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
         {active && (
           <div className="mt-4">
             <ConceptDagView
@@ -203,7 +320,12 @@ export function ConceptGraphWorkspace({ classId, className, getAccessToken }: Co
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-900">
                     {SOURCE_LABEL[draft.source]} · {draft.conceptCount} concepts
-                    {draft.status === 'generating' && <span className="ml-2 text-xs text-sky-700">Generating…</span>}
+                    {draft.status === 'generating' &&
+                      (Date.now() - Date.parse(draft.createdAt) > STALLED_MS ? (
+                        <span className="ml-2 text-xs text-amber-700">Still generating after 20 min; it may have stalled. Delete it and try again.</span>
+                      ) : (
+                        <span className="ml-2 text-xs text-violet-700">Generating from lecture PDFs…</span>
+                      ))}
                     {draft.status === 'failed' && <span className="ml-2 text-xs text-rose-700">Failed</span>}
                   </p>
                   <p className="text-xs text-stone-500">
@@ -262,6 +384,8 @@ export function ConceptGraphWorkspace({ classId, className, getAccessToken }: Co
             ))}
           </ul>
         </section>
+      )}
+      </>
       )}
     </div>
   );

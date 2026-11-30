@@ -80,7 +80,15 @@ LLM_TAGGING_MODEL = "gemini-2.5-flash-lite"
 MAX_PROMPT_CHUNK_CHARS = 3000
 
 
-def build_llm_prompt(text: str, concepts: Sequence[Dict[str, Any]], keyword_ids: Sequence[str]) -> str:
+def build_llm_prompt(
+    text: str,
+    concepts: Sequence[Dict[str, Any]],
+    keyword_ids: Sequence[str],
+    course: str | None = None,
+) -> str:
+    """`course` names the subject in the instruction; None keeps the original deep-learning
+    wording, so the frozen research tagging prompt is unchanged."""
+    subject = f"{course.strip()} course" if course and course.strip() else "deep-learning"
     catalog = "\n".join(
         f"- {concept['id']}: {concept.get('name', '')}. {concept.get('description') or ''}".rstrip()
         for concept in concepts
@@ -91,7 +99,7 @@ def build_llm_prompt(text: str, concepts: Sequence[Dict[str, Any]], keyword_ids:
         else ""
     )
     return (
-        "You tag excerpts from deep-learning lecture material with the concepts they actually teach.\n"
+        f"You tag excerpts from {subject} lecture material with the concepts they actually teach.\n"
         f"Pick at most {MAX_LLM_CONCEPTS} concept ids from the catalog, most central first. "
         "Only pick a concept the excerpt explains or uses substantively, not one it merely mentions. "
         "Return an empty list if none fit.\n\n"
@@ -106,6 +114,9 @@ def _strip_json_fences(raw: str) -> str:
     stripped = raw.strip()
     fenced = re.match(r"^```(?:json)?\s*(.*?)\s*```$", stripped, flags=re.DOTALL | re.IGNORECASE)
     return fenced.group(1) if fenced else stripped
+
+
+strip_json_fences = _strip_json_fences
 
 
 def parse_llm_concepts(raw: str, valid_ids: Iterable[str]) -> List[str] | None:
@@ -138,23 +149,28 @@ def choose_concepts_with_llm(
     keyword_ids: Sequence[str],
     concepts: Sequence[Dict[str, Any]],
     complete,
+    course: str | None = None,
 ) -> List[str] | None:
     """`complete(prompt) -> str` is injected so tests never call a model."""
     try:
-        raw = complete(build_llm_prompt(text, concepts, keyword_ids))
+        raw = complete(build_llm_prompt(text, concepts, keyword_ids, course))
     except Exception:
         return None
     return parse_llm_concepts(raw, (str(concept["id"]) for concept in concepts))
 
 
-def make_gemini_complete(model: str = LLM_TAGGING_MODEL):
-    """JSON-mode, temperature-0 Gemini completion (needs GEMINI_API_KEY)."""
+def make_gemini_complete(model: str = LLM_TAGGING_MODEL, timeout_ms: int | None = None):
+    """JSON-mode, temperature-0 Gemini completion (needs GEMINI_API_KEY). `timeout_ms` bounds
+    each request so one hung call cannot eat a whole Modal job's timeout."""
     from google.genai import types
 
     from lib.embeddings import get_gemini_client
 
     client = get_gemini_client()
-    config = types.GenerateContentConfig(temperature=0, response_mime_type="application/json")
+    config_kwargs: Dict[str, Any] = {"temperature": 0, "response_mime_type": "application/json"}
+    if timeout_ms:
+        config_kwargs["http_options"] = types.HttpOptions(timeout=int(timeout_ms))
+    config = types.GenerateContentConfig(**config_kwargs)
 
     def complete(prompt: str) -> str:
         return client.models.generate_content(model=model, contents=prompt, config=config).text or ""

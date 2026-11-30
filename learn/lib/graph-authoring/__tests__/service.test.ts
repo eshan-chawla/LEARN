@@ -6,11 +6,14 @@ import {
   parseCreateDraftRequest,
   publishDraft,
   PublishRejectedError,
+  parseAiDraftRequest,
   saveDraft,
+  startAiDraft,
   type DraftRow,
   type GraphAuthoringStore,
   type GraphVersionRow,
 } from '@/lib/graph-authoring/service';
+import { AuthoringTriggerError, type AuthoringTask } from '@/lib/graph-authoring/modal-authoring';
 import type { ConceptGraphSpec } from '@/lib/tutor/types';
 import { MINI_SPEC } from '@/lib/tutor/__tests__/fixtures';
 
@@ -59,6 +62,10 @@ function memoryStore(versions: GraphVersionRow[] = []) {
     },
     async deleteDraft(_classId, id) {
       return drafts.delete(id);
+    },
+    async failDraft(_classId, id, message) {
+      const row = drafts.get(id);
+      if (row?.status === 'generating') drafts.set(id, { ...row, status: 'failed', errorMessage: message, updatedAt: now() });
     },
     async publishDraft(id) {
       const row = drafts.get(id);
@@ -190,5 +197,57 @@ describe('graph authoring service', () => {
     if (!created.ok) throw new Error('setup');
     expect(await deleteDraft(store, CLASS, created.draft.id)).toEqual({ ok: true });
     expect(await deleteDraft(store, CLASS, created.draft.id)).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe('startAiDraft', () => {
+  const recordingTrigger = () => {
+    const calls: AuthoringTask[] = [];
+    return { calls, trigger: async (task: AuthoringTask) => void calls.push(task) };
+  };
+
+  it('parses the mode', () => {
+    expect(parseAiDraftRequest({ mode: 'new' })).toEqual({ ok: true, mode: 'new' });
+    expect(parseAiDraftRequest({ mode: 'extend' })).toEqual({ ok: true, mode: 'extend' });
+    expect(parseAiDraftRequest({ mode: 'other' }).ok).toBe(false);
+    expect(parseAiDraftRequest(null).ok).toBe(false);
+  });
+
+  it('new: inserts an empty generating AI draft and starts the job', async () => {
+    const { store, drafts } = memoryStore();
+    const { calls, trigger } = recordingTrigger();
+    const result = await startAiDraft(store, trigger, { classId: CLASS, userId: USER, mode: 'new', course: 'Deep Learning' });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.draft).toMatchObject({ source: 'ai', status: 'generating', baseGraphId: null, provenance: { mode: 'new' } });
+    expect(result.draft.spec.course).toBe('Deep Learning');
+    expect(result.draft.spec.concepts).toEqual([]);
+    expect(calls).toEqual([{ task: 'draft_graph', draft_id: result.draft.id, class_id: CLASS, mode: 'new' }]);
+    expect(drafts.get(result.draft.id)?.status).toBe('generating');
+  });
+
+  it('extend: starts from the published graph and refuses without one', async () => {
+    const { store } = memoryStore([published()]);
+    const { trigger } = recordingTrigger();
+    const result = await startAiDraft(store, trigger, { classId: CLASS, userId: USER, mode: 'extend', course: 'x' });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.draft.baseGraphId).toBe('g1');
+    expect(result.draft.spec.concepts.map((c) => c.id)).toEqual(MINI_SPEC.concepts.map((c) => c.id));
+
+    const empty = memoryStore();
+    expect(await startAiDraft(empty.store, trigger, { classId: CLASS, userId: USER, mode: 'extend', course: 'x' })).toMatchObject({
+      ok: false,
+      status: 409,
+    });
+    expect(empty.drafts.size).toBe(0);
+  });
+
+  it('marks the draft failed and returns the trigger status when the job cannot start', async () => {
+    const { store, drafts } = memoryStore();
+    const failing = async () => {
+      throw new AuthoringTriggerError('AI authoring is not configured', 503);
+    };
+    const result = await startAiDraft(store, failing, { classId: CLASS, userId: USER, mode: 'new', course: 'c' });
+    expect(result).toMatchObject({ ok: false, status: 503 });
+    expect([...drafts.values()][0]).toMatchObject({ status: 'failed', errorMessage: 'AI authoring is not configured' });
   });
 });

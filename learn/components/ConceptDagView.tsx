@@ -19,6 +19,8 @@ export interface NodeAppearance {
   dashed?: boolean;
   /** 0–1 progress bar along the bottom edge (mastery); omitted = no bar. */
   progress?: number;
+  /** Briefly pulse the node (e.g. just mastered). */
+  pulse?: boolean;
   /** Tooltip text. */
   title: string;
 }
@@ -113,7 +115,7 @@ export function ConceptDagView({ spec, appearance, edgeDashed, onNodeClick, aria
               }
               role={clickable ? 'button' : undefined}
               tabIndex={clickable ? 0 : undefined}
-              className={clickable ? 'cursor-pointer outline-none' : undefined}
+              className={[clickable ? 'cursor-pointer outline-none' : '', look.pulse ? 'animate-pulse' : ''].join(' ').trim() || undefined}
             >
               <title>{look.title}</title>
               <rect

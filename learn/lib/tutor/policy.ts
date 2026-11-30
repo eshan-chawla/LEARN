@@ -112,6 +112,20 @@ export function localizeRootCause(
 }
 
 /**
+ * In the zone of proximal development ("ready to learn"): not mastered yet, and every
+ * prerequisite is mastered. Concepts without prerequisites are ready until mastered.
+ */
+export function isInZpd(
+  state: LearnerState,
+  graph: ConceptGraph,
+  conceptId: string,
+  thresholds: TutorThresholds = DEFAULT_THRESHOLDS
+): boolean {
+  const isMastered = (id: string) => deriveStatus(getConceptState(state, id), thresholds) === 'mastered';
+  return !isMastered(conceptId) && graph.prerequisitesOf(conceptId).every(isMastered);
+}
+
+/**
  * Next concept in the zone of proximal development: not mastered, all prerequisites mastered.
  * Prefers direct dependents of `fromConceptId`, then graph (topological) order.
  */
@@ -121,9 +135,7 @@ export function nextZpdConcept(
   fromConceptId: string | null,
   thresholds: TutorThresholds = DEFAULT_THRESHOLDS
 ): string | null {
-  const isMastered = (id: string) => deriveStatus(getConceptState(state, id), thresholds) === 'mastered';
-  const inZpd = (id: string) =>
-    id !== fromConceptId && !isMastered(id) && graph.prerequisitesOf(id).every(isMastered);
+  const inZpd = (id: string) => id !== fromConceptId && isInZpd(state, graph, id, thresholds);
 
   const preferred = fromConceptId ? graph.dependentsOf(fromConceptId).filter(inZpd) : [];
   if (preferred.length > 0) return preferred[0];

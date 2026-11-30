@@ -7,6 +7,7 @@ import { ConceptList } from '@/components/graph-editor/ConceptList';
 import { PublishDialog } from '@/components/graph-editor/PublishDialog';
 import { AuthoringApiError, downloadJson, type useAuthoringApi } from '@/components/graph-editor/useAuthoringApi';
 import { addConcept } from '@/lib/graph-authoring/edit';
+import { edgeKey, formatSources, LOW_CONFIDENCE, parseProvenance } from '@/lib/graph-authoring/provenance';
 import type { DraftRow } from '@/lib/graph-authoring/service';
 import { diffGraphs } from '@/lib/tutor/graph-diff';
 import { validateGraphSpec, type GraphIssue } from '@/lib/tutor/graph-validate';
@@ -49,6 +50,9 @@ export function GraphEditor({ draft, activeSpec, api, onSaved, onPublished, onCl
     return { errors: group(validation.errors), warnings: group(validation.warnings) };
   }, [validation]);
   const graphErrors = validation.errors.filter((issue) => !issue.conceptId);
+  const provenance = useMemo(() => (draft.source === 'ai' ? parseProvenance(draft.provenance) : null), [draft.source, draft.provenance]);
+  const edgeInfo = useCallback((from: string, to: string) => provenance?.edges.get(edgeKey(from, to)) ?? null, [provenance]);
+  const isAiNew = (id: string) => Boolean(provenance && provenance.concepts.get(id)?.isNew && !lockedIds.has(id));
 
   const change = useCallback((next: ConceptGraphSpec, selectId?: string | null) => {
     setSpec(next);
@@ -169,6 +173,8 @@ export function GraphEditor({ draft, activeSpec, api, onSaved, onPublished, onCl
 
       {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200">{error}</p>}
 
+      {provenance && <AiReviewPanel provenance={provenance} spec={spec} isNew={isAiNew} onSelect={setSelectedId} />}
+
       <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <div className="lg:h-[36rem]">
           <ConceptList
@@ -194,6 +200,9 @@ export function GraphEditor({ draft, activeSpec, api, onSaved, onPublished, onCl
               warnings={byConcept.warnings.get(selectedId) ?? []}
               onChange={change}
               onSelect={setSelectedId}
+              aiSources={provenance ? formatSources(provenance.concepts.get(selectedId)?.sources ?? []) || null : null}
+              aiIsNew={isAiNew(selectedId)}
+              edgeInfo={provenance ? edgeInfo : undefined}
             />
           ) : (
             <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
@@ -223,12 +232,16 @@ export function GraphEditor({ draft, activeSpec, api, onSaved, onPublished, onCl
           ariaLabel="Concept graph preview"
           emptyMessage="The graph is empty."
           onNodeClick={setSelectedId}
+          edgeDashed={provenance ? (edge) => {
+            const info = edgeInfo(edge.from, edge.to);
+            return Boolean(info?.isNew && info.confidence < LOW_CONFIDENCE);
+          } : undefined}
           appearance={(id) => {
             const selected = id === selectedId;
             const hasError = errorIds.has(id);
             const hasWarning = warningIds.has(id);
             return {
-              fill: selected ? '#e0f2fe' : '#f8fafc',
+              fill: selected ? '#e0f2fe' : isAiNew(id) ? '#f5f3ff' : '#f8fafc',
               stroke: selected ? '#0284c7' : hasError ? '#e11d48' : hasWarning ? '#d97706' : '#94a3b8',
               strokeWidth: selected ? 3 : hasError ? 2 : 1.2,
               title: `${names.get(id) ?? id}${hasError ? ' — has errors' : hasWarning ? ' — has warnings' : ''}`,
@@ -249,5 +262,67 @@ export function GraphEditor({ draft, activeSpec, api, onSaved, onPublished, onCl
         />
       )}
     </div>
+  );
+}
+
+interface AiReviewPanelProps {
+  provenance: ReturnType<typeof parseProvenance>;
+  spec: ConceptGraphSpec;
+  isNew: (conceptId: string) => boolean;
+  onSelect: (conceptId: string) => void;
+}
+
+/** Summary of an AI draft for review: what it read, what it suggests, and what validation dropped. */
+function AiReviewPanel({ provenance, spec, isNew, onSelect }: AiReviewPanelProps) {
+  const newConcepts = spec.concepts.filter((c) => isNew(c.id));
+  const suggested = spec.edges
+    .map((e) => ({ ...e, info: provenance.edges.get(edgeKey(e.from, e.to)) }))
+    .filter((e) => e.info?.isNew);
+  const weak = suggested.filter((e) => e.info!.confidence < LOW_CONFIDENCE);
+  const names = new Map(spec.concepts.map((c) => [c.id, c.name || c.id]));
+  return (
+    <section className="space-y-2 rounded-2xl border border-violet-200 bg-violet-50/60 p-4 text-sm text-violet-950">
+      <p>
+        <span className="font-semibold">AI draft</span>
+        {provenance.mode === 'extend' ? ' extending the published graph' : ''} · read {provenance.lectures.length} lecture
+        {provenance.lectures.length === 1 ? '' : 's'} · {newConcepts.length} suggested concept{newConcepts.length === 1 ? '' : 's'} ·{' '}
+        {suggested.length} suggested prerequisite{suggested.length === 1 ? '' : 's'}
+        {weak.length > 0 ? ` (${weak.length} low-confidence, dashed)` : ''}.
+      </p>
+      <p className="text-xs text-violet-800">
+        Nothing reaches students until you publish. Check each suggested concept (violet) and prerequisite, delete what is wrong, and fix the
+        warnings below.
+      </p>
+      {weak.length > 0 && (
+        <details className="text-xs">
+          <summary className="cursor-pointer select-none font-medium">Low-confidence prerequisites ({weak.length})</summary>
+          <ul className="mt-1 space-y-0.5 pl-4">
+            {weak.map((e) => (
+              <li key={`${e.from}->${e.to}`}>
+                <button type="button" className="hover:underline" onClick={() => onSelect(e.to)}>
+                  {names.get(e.from)} → {names.get(e.to)}
+                </button>{' '}
+                <span className="opacity-70">
+                  ({Math.round(e.info!.confidence * 100)}%{e.info!.reason ? `: ${e.info!.reason}` : ''})
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {provenance.dropped.length > 0 && (
+        <details className="text-xs">
+          <summary className="cursor-pointer select-none font-medium">Dropped by validation ({provenance.dropped.length})</summary>
+          <ul className="mt-1 max-h-40 space-y-0.5 overflow-y-auto pl-4">
+            {provenance.dropped.map((d, i) => (
+              <li key={i}>
+                <span className="font-medium">{d.kind}</span> {d.detail}
+                {d.reason ? <span className="opacity-70"> — {d.reason}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
   );
 }
