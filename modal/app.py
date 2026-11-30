@@ -11,9 +11,12 @@ from typing import Any, Dict
 
 import modal
 
+from jobs.draft_concept_graph import draft_concept_graph_impl
+from jobs.generate_quiz_items import generate_quiz_items_impl
 from jobs.process_pdf import process_pdf_impl
 from jobs.process_video import process_video_impl
 from jobs.search_content import search_content_impl
+from webhooks.authoring import authoring_webhook_impl
 from webhooks.process_pdf import process_pdf_webhook_impl
 from webhooks.process_video import process_video_webhook_impl
 from webhooks.search_content import search_content_webhook_impl
@@ -118,4 +121,44 @@ def search_content_webhook(data: Dict[str, Any]) -> Dict[str, Any]:
     return search_content_webhook_impl(
         data,
         perform_search=search_content_impl,
+    )
+
+
+# --- Instructor authoring: AI-drafted concept graphs and the AI question bank -------------
+AUTHORING_SECRETS = [
+    modal.Secret.from_name("gemini-api-key"),
+    modal.Secret.from_name("supabase-credentials"),
+    modal.Secret.from_name("qdrant-credentials"),
+    modal.Secret.from_name("modal-webhook-secret"),
+]
+
+draft_concept_graph = app.function(
+    image=image,
+    secrets=AUTHORING_SECRETS,
+    timeout=900,
+    memory=2048,
+)(draft_concept_graph_impl)
+
+
+generate_quiz_items = app.function(
+    image=image,
+    secrets=AUTHORING_SECRETS,
+    timeout=900,
+    memory=2048,
+)(generate_quiz_items_impl)
+
+
+@app.function(image=image, secrets=[modal.Secret.from_name("modal-webhook-secret")])
+@modal.fastapi_endpoint(method="POST")
+def authoring_webhook(data: Dict[str, Any]) -> Dict[str, Any]:
+    return authoring_webhook_impl(
+        data,
+        enqueue_draft_graph=lambda draft_id, class_id, mode: draft_concept_graph.spawn(draft_id, class_id, mode),
+        enqueue_generate_quiz=lambda job_id, class_id, concept_ids, created_by, per_concept: generate_quiz_items.spawn(
+            job_id,
+            class_id,
+            concept_ids,
+            created_by,
+            per_concept,
+        ),
     )

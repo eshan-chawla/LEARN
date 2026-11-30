@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { MarkdownContent } from '@/components/MarkdownContent';
-import { MasteryMap } from '@/components/MasteryMap';
+import { MasteryMap, readyConcepts } from '@/components/MasteryMap';
+import { QuizPanel, type QuizAnswerPayload } from '@/components/QuizPanel';
 import type { MasteryView } from '@/lib/tutor/api';
 import type { TutorStep } from '@/lib/tutor/pipeline';
 import type { TutorAction } from '@/lib/tutor/policy';
@@ -35,7 +36,14 @@ function focusOf(action: TutorAction | null): string[] {
   }
 }
 
-/** Chat with the state-conditioned tutor, with the live mastery map and per-reply "why". */
+const ADAPTIVE_QUIZ_LENGTH = 5;
+const FOCUSED_QUIZ_LENGTH = 3;
+const STATUS_LABEL = { unknown: 'Not assessed', learning: 'Learning', mastered: 'Mastered', misconception: 'Misconception' } as const;
+
+/**
+ * Chat with the state-conditioned tutor, or take a multiple-choice quiz, with the live mastery map
+ * and per-reply "why". Both feed the same learner model.
+ */
 export function TutorPanel({ classId, getAccessToken }: TutorPanelProps) {
   const [graph, setGraph] = useState<ConceptGraphSpec | null>(null);
   const [mastery, setMastery] = useState<MasteryView>({});
@@ -45,6 +53,11 @@ export function TutorPanel({ classId, getAccessToken }: TutorPanelProps) {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quizCounts, setQuizCounts] = useState<Record<string, number>>({});
+  const [quiz, setQuiz] = useState<{ focus: string | null; length: number; key: number } | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [pulse, setPulse] = useState<string[]>([]);
+  const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const request = useCallback(
     async (method: 'GET' | 'POST' | 'DELETE', body?: unknown) => {
@@ -70,16 +83,57 @@ export function TutorPanel({ classId, getAccessToken }: TutorPanelProps) {
       setGraph(payload.graph);
       setMastery(payload.mastery ?? {});
       setMessages(payload.history ?? []);
+      if (payload.graph) {
+        // Optional: without approved questions (or before migration 07) the quiz just stays hidden.
+        const token = await getAccessToken();
+        const counts = token
+          ? await fetch(`/api/quiz/${classId}`, { headers: { Authorization: `Bearer ${token}` } })
+              .then((r) => (r.ok ? r.json() : { counts: {} }))
+              .catch(() => ({ counts: {} }))
+          : { counts: {} };
+        setQuizCounts(counts.counts ?? {});
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
     }
-  }, [request]);
+  }, [request, classId, getAccessToken]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => () => {
+    if (pulseTimer.current) clearTimeout(pulseTimer.current);
+  }, []);
+
+  const names = useMemo(() => new Map((graph?.concepts ?? []).map((c) => [c.id, c.name])), [graph]);
+  const totalQuestions = Object.values(quizCounts).reduce((sum, n) => sum + n, 0);
+
+  function handleAnswered(payload: QuizAnswerPayload) {
+    setMastery(payload.mastery ?? {});
+    setFocus([payload.conceptId]);
+    if (payload.newlyMastered.length > 0) {
+      setPulse(payload.newlyMastered);
+      if (pulseTimer.current) clearTimeout(pulseTimer.current);
+      pulseTimer.current = setTimeout(() => setPulse([]), 3000);
+    }
+  }
+
+  function closeQuiz(askAbout?: string) {
+    setQuiz(null);
+    if (askAbout) setInput(`Can you help me understand ${names.get(askAbout) ?? askAbout}?`);
+  }
+
+  function startQuiz(focusConceptId: string | null) {
+    setError(null);
+    setQuiz({
+      focus: focusConceptId,
+      length: focusConceptId ? FOCUSED_QUIZ_LENGTH : ADAPTIVE_QUIZ_LENGTH,
+      key: Date.now(),
+    });
+  }
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -121,13 +175,25 @@ export function TutorPanel({ classId, getAccessToken }: TutorPanelProps) {
   if (!graph) {
     return (
       <p className="rounded-2xl border border-stone-200 bg-white p-6 text-sm text-stone-700">
-        {error ?? 'This class has no concept graph yet. An instructor can seed one with `npm run graph:seed -- --class <class id>`.'}
+        {error ?? 'This class has no concept graph yet. An instructor can create one from the class page (Concept graph).'}
       </p>
     );
   }
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      {quiz ? (
+        <QuizPanel
+          key={quiz.key}
+          classId={classId}
+          spec={graph}
+          getAccessToken={getAccessToken}
+          focusConceptId={quiz.focus}
+          length={quiz.length}
+          onAnswered={handleAnswered}
+          onClose={closeQuiz}
+        />
+      ) : (
       <section className="flex min-h-[32rem] flex-col rounded-[24px] border border-stone-200 bg-white/80 p-4">
         <div className="flex-1 space-y-4 overflow-y-auto pr-1">
           {messages.length === 0 && (
@@ -181,16 +247,115 @@ export function TutorPanel({ classId, getAccessToken }: TutorPanelProps) {
           </button>
         </form>
       </section>
+      )}
 
       <section className="min-w-0">
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2 flex items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-slate-900">Your mastery map</h2>
-          <button onClick={reset} className="text-xs text-stone-600 underline hover:text-slate-900">
-            Reset
-          </button>
+          <div className="flex items-center gap-3">
+            {totalQuestions > 0 && (
+              <button
+                type="button"
+                onClick={() => startQuiz(null)}
+                disabled={Boolean(quiz)}
+                className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+              >
+                Quiz me
+              </button>
+            )}
+            <button onClick={reset} disabled={Boolean(quiz)} className="text-xs text-stone-600 underline hover:text-slate-900 disabled:opacity-40">
+              Reset
+            </button>
+          </div>
         </div>
-        <MasteryMap spec={graph} mastery={mastery} highlight={focus} />
+        <MasteryMap
+          spec={graph}
+          mastery={mastery}
+          highlight={focus}
+          pulse={pulse}
+          selected={selected}
+          onConceptClick={(id) => setSelected((current) => (current === id ? null : id))}
+        />
+        {selected && names.has(selected) && (
+          <ConceptCard
+            name={names.get(selected)!}
+            view={mastery[selected]}
+            ready={readyConcepts(graph, mastery).has(selected)}
+            prerequisites={graph.edges.filter((e) => e.to === selected).map((e) => ({
+              name: names.get(e.from) ?? e.from,
+              mastered: mastery[e.from]?.status === 'mastered',
+            }))}
+            questionCount={quizCounts[selected] ?? 0}
+            quizBusy={Boolean(quiz)}
+            onQuiz={() => startQuiz(selected)}
+            onAsk={() => {
+              setQuiz(null);
+              setInput(`Can you explain ${names.get(selected)}?`);
+            }}
+            onClose={() => setSelected(null)}
+          />
+        )}
       </section>
+    </div>
+  );
+}
+
+interface ConceptCardProps {
+  name: string;
+  view: MasteryView[string] | undefined;
+  ready: boolean;
+  prerequisites: Array<{ name: string; mastered: boolean }>;
+  questionCount: number;
+  quizBusy: boolean;
+  onQuiz: () => void;
+  onAsk: () => void;
+  onClose: () => void;
+}
+
+/** Details for the concept clicked in the map, with "Quiz me on …" and "Ask the tutor". */
+function ConceptCard({ name, view, ready, prerequisites, questionCount, quizBusy, onQuiz, onAsk, onClose }: ConceptCardProps) {
+  const status = view?.status ?? 'unknown';
+  return (
+    <div className="mt-3 rounded-2xl border border-stone-200 bg-white p-4 text-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="font-semibold text-slate-950">{name}</p>
+          <p className="mt-0.5 text-xs text-stone-600">
+            {STATUS_LABEL[status]} · mastery {(view?.mastery ?? 0).toFixed(2)}
+            {ready && status !== 'misconception' ? ' · ready to learn' : ''}
+          </p>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close" className="text-stone-400 hover:text-slate-900">
+          ×
+        </button>
+      </div>
+      {prerequisites.length > 0 && (
+        <p className="mt-2 text-xs text-stone-600">
+          Builds on:{' '}
+          {prerequisites.map((p, i) => (
+            <span key={p.name}>
+              {i > 0 && ', '}
+              <span className={p.mastered ? 'text-emerald-700' : ''}>
+                {p.name}
+                {p.mastered ? ' ✓' : ''}
+              </span>
+            </span>
+          ))}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={onQuiz}
+          disabled={questionCount === 0 || quizBusy}
+          className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+        >
+          {questionCount === 0 ? 'No questions yet' : `Quiz me on ${name}`}
+        </button>
+        <button type="button" onClick={onAsk} className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-slate-900">
+          Ask the tutor
+        </button>
+      </div>
     </div>
   );
 }

@@ -22,6 +22,8 @@ Vercel /api/process-video -> Modal webhook
 Modal -> S3 download -> chunk/embed -> Qdrant
 Modal -> books.processing_status / recordings.processing_status update in Supabase
 Vercel /api/retrieval/* -> Modal retrieval webhook -> Qdrant search
+Vercel concept-graph / quiz-items routes -> Modal authoring webhook
+Modal authoring jobs -> Qdrant (lecture text) + Gemini -> concept_graph_drafts / quiz_items in Supabase
 ```
 
 Qdrant collection:
@@ -115,7 +117,8 @@ modal deploy modal/pdf_processor.py
 ```
 
 Copy the generated webhook URLs.
-You will have one URL for PDF processing, one URL for video processing, and one URL for retrieval search.
+You will have one URL each for PDF processing, video processing, retrieval search, and instructor
+authoring (AI-drafted concept graphs and the AI question bank).
 
 ## 4. Configure Vercel / Next.js
 
@@ -126,7 +129,11 @@ MODAL_WEBHOOK_URL=https://your-username--pdf-processor-process-pdf-webhook.modal
 MODAL_VIDEO_WEBHOOK_URL=https://your-username--pdf-processor-process-video-webhook.modal.run
 MODAL_WEBHOOK_SECRET=your-random-shared-secret
 MODAL_RETRIEVAL_WEBHOOK_URL=https://your-username--pdf-processor-search-content-webhook.modal.run
+MODAL_AUTHORING_WEBHOOK_URL=https://your-username--pdf-processor-authoring-webhook.modal.run
 ```
+
+The authoring jobs write to `concept_graph_drafts`, `quiz_items` and `quiz_generation_jobs`, so run
+`learn/supabase/07_GRAPH_AUTHORING.sql` and `08_QUIZ_GENERATION.sql` before using them.
 
 ## 5. Request contract
 
@@ -169,6 +176,38 @@ Video processing requests send this payload:
   "duration": 3672
 }
 ```
+
+Authoring requests (one endpoint, dispatched on `task`) send one of:
+
+```json
+{
+  "webhook_secret": "shared-secret",
+  "task": "draft_graph",
+  "draft_id": "uuid of a concept_graph_drafts row with status generating",
+  "class_id": "uuid",
+  "mode": "new"
+}
+```
+
+```json
+{
+  "webhook_secret": "shared-secret",
+  "task": "generate_quiz",
+  "job_id": "uuid of a quiz_generation_jobs row",
+  "class_id": "uuid",
+  "created_by": "uuid of the instructor",
+  "concept_ids": ["chain_rule", "backpropagation"],
+  "per_concept": 4
+}
+```
+
+`mode` is `new` (build from the lectures) or `extend` (the draft's spec is the published graph; every
+existing id, field and edge is kept and only new concepts, edges, keywords and misconceptions are
+added). `concept_ids` takes 1-40 ids; `per_concept` is optional (1-6, default 4). The webhook only
+enqueues: `draft_concept_graph` writes the draft's `spec`, `provenance` and `status` (`ready` or
+`failed` + `error_message`), and `generate_quiz_items` inserts `pending` questions and moves the job
+row through `running` -> `completed` / `failed`. Both run with a 900 s timeout; a job killed by the
+timeout leaves its row in `generating` / `running`.
 
 ## 6. Qdrant payload schema
 
@@ -246,7 +285,21 @@ python3 qdrant/create_collection.py --env-file .env.local --recreate
 ```
 
 This keeps the collection name the same but resets it to the new vector size.
-## 10. Notes
+## 10. Retag chunks after publishing a graph
+
+Concept-aware retrieval uses `payload.concept_ids`, written offline by `modal/jobs/tag_concepts.py`.
+After an instructor publishes a new graph version, retag that class's chunks from the published graph
+(runs locally; reads Qdrant credentials from `qdrant/.env` and the Supabase service key from the
+environment or `learn/.env.local`):
+
+```bash
+python modal/jobs/tag_concepts.py --collection class_content_embeddings_hybrid \
+  --from-supabase --class-id <class-uuid> --llm --dry-run   # drop --dry-run to write
+```
+
+`--graph data/concept_graph/<file>.json` still works for the repo graphs and keeps the original prompt.
+
+## 11. Notes
 
 - The service is now structured for multiple jobs:
   - `modal/app.py` for the Modal app and shared image

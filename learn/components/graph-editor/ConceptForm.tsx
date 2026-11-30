@@ -15,6 +15,7 @@ import {
   updateConcept,
   updateMisconception,
 } from '@/lib/graph-authoring/edit';
+import { LOW_CONFIDENCE, type EdgeProvenance } from '@/lib/graph-authoring/provenance';
 import type { GraphIssue } from '@/lib/tutor/graph-validate';
 import type { BktParams, ConceptGraphSpec } from '@/lib/tutor/types';
 
@@ -27,6 +28,10 @@ interface ConceptFormProps {
   warnings: GraphIssue[];
   onChange: (spec: ConceptGraphSpec, selectId?: string | null) => void;
   onSelect: (conceptId: string) => void;
+  /** AI drafts: where the concept came from, and the suggestion behind each prerequisite edge. */
+  aiSources?: string | null;
+  aiIsNew?: boolean;
+  edgeInfo?: (from: string, to: string) => EdgeProvenance | null;
 }
 
 const inputClass = 'w-full rounded-lg border border-stone-300 px-2.5 py-1.5 text-sm focus:border-sky-600 focus:outline-none';
@@ -43,7 +48,18 @@ const BKT_FIELDS: Array<{ key: keyof BktParams; label: string; help: string }> =
  * misconceptions, and optional BKT overrides. Remount with `key={conceptId}` so local text
  * fields reset when the selection changes.
  */
-export function ConceptForm({ spec, conceptId, idLocked, errors, warnings, onChange, onSelect }: ConceptFormProps) {
+export function ConceptForm({
+  spec,
+  conceptId,
+  idLocked,
+  errors,
+  warnings,
+  onChange,
+  onSelect,
+  aiSources,
+  aiIsNew,
+  edgeInfo,
+}: ConceptFormProps) {
   const concept = spec.concepts.find((c) => c.id === conceptId);
   const [idText, setIdText] = useState(conceptId);
   const [idError, setIdError] = useState<string | null>(null);
@@ -90,6 +106,12 @@ export function ConceptForm({ spec, conceptId, idLocked, errors, warnings, onCha
 
   return (
     <div className="space-y-5 rounded-2xl border border-stone-200 bg-white/80 p-4">
+      {(aiSources || aiIsNew) && (
+        <p className="rounded-xl bg-violet-50 px-3 py-2 text-xs text-violet-900 ring-1 ring-violet-200">
+          {aiIsNew ? 'Suggested by AI' : 'Existing concept'}
+          {aiSources ? ` · from ${aiSources}` : ''}
+        </p>
+      )}
       {errors.length + warnings.length > 0 && (
         <ul className="space-y-1 rounded-xl bg-stone-50 p-3 text-xs">
           {errors.map((issue, index) => (
@@ -157,9 +179,20 @@ export function ConceptForm({ spec, conceptId, idLocked, errors, warnings, onCha
       <div>
         <span className={labelClass}>Prerequisites</span>
         <div className="flex flex-wrap items-center gap-1.5">
-          {prerequisites.map((id) => (
-            <span key={id} className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-xs text-sky-900 ring-1 ring-sky-200">
+          {prerequisites.map((id) => {
+            const info = edgeInfo?.(id, conceptId) ?? null;
+            const suggested = info?.isNew ?? false;
+            const weak = suggested && info!.confidence < LOW_CONFIDENCE;
+            return (
+            <span
+              key={id}
+              title={suggested ? `AI suggestion, confidence ${info!.confidence.toFixed(2)}${info!.reason ? `: ${info!.reason}` : ''}` : undefined}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs ${
+                weak ? 'border border-dashed border-amber-400 bg-amber-50 text-amber-900' : 'bg-sky-50 text-sky-900 ring-1 ring-sky-200'
+              }`}
+            >
               <button type="button" onClick={() => onSelect(id)} className="hover:underline">{names.get(id)}</button>
+              {suggested && <span className="text-[10px] opacity-70">AI {Math.round(info!.confidence * 100)}%</span>}
               <button
                 type="button"
                 aria-label={`Remove prerequisite ${names.get(id)}`}
@@ -169,7 +202,8 @@ export function ConceptForm({ spec, conceptId, idLocked, errors, warnings, onCha
                 ×
               </button>
             </span>
-          ))}
+            );
+          })}
           <select
             value=""
             aria-label="Add a prerequisite"

@@ -140,6 +140,16 @@ export function createSupabaseAuthoringStore(client: SupabaseClient): GraphAutho
       return Array.isArray(data) && data.length > 0;
     },
 
+    async failDraft(classId, draftId, message) {
+      const { error } = await client
+        .from('concept_graph_drafts')
+        .update({ status: 'failed', error_message: message.slice(0, 500), updated_at: new Date().toISOString() })
+        .eq('class_id', classId)
+        .eq('id', draftId)
+        .eq('status', 'generating');
+      if (error) throw new Error(error.message);
+    },
+
     async publishDraft(draftId) {
       const { data, error } = await client.rpc('publish_concept_graph', { p_draft_id: draftId });
       if (error) throw publishError(error);

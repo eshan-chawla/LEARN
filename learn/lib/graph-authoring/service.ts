@@ -2,6 +2,7 @@ import { ConceptGraph } from '@/lib/tutor/concept-graph';
 import { validateGraphSpec, type GraphIssue, type GraphValidation } from '@/lib/tutor/graph-validate';
 import type { ConceptGraphSpec } from '@/lib/tutor/types';
 import { emptySpec } from '@/lib/graph-authoring/edit';
+import { AuthoringTriggerError, type AuthoringTrigger } from '@/lib/graph-authoring/modal-authoring';
 
 /**
  * Instructor graph authoring: drafts, saves, and publishes. Storage is behind GraphAuthoringStore
@@ -62,13 +63,15 @@ export interface GraphAuthoringStore {
   /** Replaces the spec if the row is unchanged since expectedUpdatedAt. */
   updateDraftSpec(classId: string, draftId: string, spec: ConceptGraphSpec, expectedUpdatedAt: string): Promise<DraftRow | 'conflict' | null>;
   deleteDraft(classId: string, draftId: string): Promise<boolean>;
+  /** Marks a still-generating draft as failed (e.g. the AI job could not be started). */
+  failDraft(classId: string, draftId: string, message: string): Promise<void>;
   /** Atomic publish (publish_concept_graph RPC). Throws PublishRejectedError on a refusal. */
   publishDraft(draftId: string): Promise<{ graphId: string; version: number }>;
 }
 
 export type ServiceResult<T> =
   | ({ ok: true } & T)
-  | { ok: false; status: 400 | 404 | 409 | 413 | 422 | 403; error: string; issues?: GraphIssue[] };
+  | { ok: false; status: 400 | 404 | 409 | 413 | 422 | 403 | 502 | 503; error: string; issues?: GraphIssue[] };
 
 /** Largest spec we accept (serialized). The 31-concept course graph is ~25 KB. */
 export const MAX_SPEC_BYTES = 512 * 1024;
@@ -248,4 +251,54 @@ export async function publishDraft(
     if (error instanceof PublishRejectedError) return { ok: false, status: error.status, error: error.message };
     throw error;
   }
+}
+
+export type AiDraftMode = 'new' | 'extend';
+
+export function parseAiDraftRequest(body: unknown): { ok: true; mode: AiDraftMode } | { ok: false; error: string } {
+  const mode = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>).mode : undefined;
+  return mode === 'new' || mode === 'extend' ? { ok: true, mode } : { ok: false, error: 'mode must be "new" or "extend"' };
+}
+
+/**
+ * Starts an AI draft from the class's processed lecture PDFs. The draft is created as
+ * 'generating' (not editable, not publishable) and the Modal job fills it in and marks it ready
+ * or failed. 'extend' starts from the published graph and keeps every existing concept id, so
+ * learner data and the research evaluation stay valid; 'new' starts from an empty graph.
+ */
+export async function startAiDraft(
+  store: GraphAuthoringStore,
+  trigger: AuthoringTrigger,
+  args: { classId: string; userId: string; mode: AiDraftMode; course: string }
+): Promise<ServiceResult<{ draft: DraftRow }>> {
+  let spec: ConceptGraphSpec;
+  let baseGraphId: string | null = null;
+  if (args.mode === 'extend') {
+    const active = (await store.listVersions(args.classId)).find((v) => v.isActive);
+    if (!active) return { ok: false, status: 409, error: 'There is no published graph to extend. Draft a new graph instead.' };
+    spec = structuredClone(active.spec);
+    baseGraphId = active.id;
+  } else {
+    spec = emptySpec(args.course.trim());
+  }
+
+  const draft = await store.insertDraft({
+    classId: args.classId,
+    baseGraphId,
+    source: 'ai',
+    status: 'generating',
+    spec,
+    provenance: { mode: args.mode },
+    createdBy: args.userId,
+  });
+
+  try {
+    await trigger({ task: 'draft_graph', draft_id: draft.id, class_id: args.classId, mode: args.mode });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await store.failDraft(args.classId, draft.id, message).catch(() => undefined);
+    if (error instanceof AuthoringTriggerError) return { ok: false, status: error.status, error: message };
+    throw error;
+  }
+  return { ok: true, draft };
 }

@@ -4,6 +4,14 @@
     python modal/jobs/tag_concepts.py --collection class_content_embeddings_hybrid_dev \\
         --graph data/concept_graph/dl_course.json [--class-id <uuid>] [--llm] [--dry-run]
 
+    # After publishing a graph in the app: tag that class's chunks with its active graph.
+    python modal/jobs/tag_concepts.py --collection class_content_embeddings_hybrid \\
+        --from-supabase --class-id <uuid> [--llm] [--dry-run]
+
+--from-supabase reads the class's active concept_graphs.spec with the service-role key
+(SUPABASE_URL + SUPABASE_SERVICE_KEY; NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY from
+learn/.env.local also work) and names the graph's course in the LLM prompt.
+
 With --llm, chunks with 0 or more than 4 keyword matches get one Gemini Flash-Lite JSON call
 (needs GEMINI_API_KEY) that picks up to 3 concept ids from the graph.
 
@@ -45,6 +53,15 @@ def load_concepts(graph_path: Path) -> List[Dict[str, Any]]:
     if not isinstance(concepts, list) or not concepts:
         raise ValueError(f"{graph_path} has no concepts list")
     return concepts
+
+
+def load_active_graph(rest: Any, class_id: str) -> Dict[str, Any]:
+    """The class's published (active) graph spec, via lib.supabase_rest.SupabaseRest."""
+    rows = rest.select("concept_graphs", {"class_id": f"eq.{class_id}", "is_active": "eq.true", "select": "spec,version"})
+    spec = rows[0].get("spec") if rows else None
+    if not isinstance(spec, dict) or not isinstance(spec.get("concepts"), list) or not spec["concepts"]:
+        raise ValueError(f"Class {class_id} has no published concept graph with concepts")
+    return spec
 
 
 def tag_texts(
@@ -144,18 +161,28 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Tag Qdrant chunks with concept-graph ids.")
     parser.add_argument("--collection", required=True)
     parser.add_argument("--graph", default=str(REPO_DIR / "data" / "concept_graph" / "dl_course.json"))
+    parser.add_argument(
+        "--from-supabase",
+        action="store_true",
+        help="Use the class's active graph from Supabase instead of --graph (needs --class-id).",
+    )
     parser.add_argument("--class-id", default=None, help="Only tag chunks of this class.")
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--llm", action="store_true", help="Refine 0 / >4-match chunks with Gemini.")
     parser.add_argument("--llm-model", default=LLM_TAGGING_MODEL)
     parser.add_argument("--dry-run", action="store_true", help="Tag and report, but write nothing.")
     parser.add_argument("--env-file", default=str(REPO_DIR / "qdrant" / ".env"))
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.from_supabase and not args.class_id:
+        parser.error("--from-supabase needs --class-id")
+    return args
 
 
 def main() -> int:
     args = parse_args()
     _load_env_file(Path(args.env_file))
+    if args.from_supabase:
+        _load_env_file(REPO_DIR / "learn" / ".env.local")
 
     url = os.environ.get("QDRANT_URL")
     if not url:
@@ -165,7 +192,21 @@ def main() -> int:
     from qdrant_client import QdrantClient
 
     client = QdrantClient(url=url, api_key=os.environ.get("QDRANT_API_KEY") or None, timeout=60)
-    concepts = load_concepts(Path(args.graph))
+    course: str | None = None
+    if args.from_supabase:
+        from lib.supabase_rest import SupabaseRest
+
+        try:
+            spec = load_active_graph(SupabaseRest.from_env(), args.class_id)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        concepts = spec["concepts"]
+        course = str(spec.get("course") or "").strip() or None
+        print(f"Using the active graph of class {args.class_id}: {len(concepts)} concepts ({course or 'no course name'})")
+    else:
+        # The file graph keeps the original prompt wording (frozen for the research tagging run).
+        concepts = load_concepts(Path(args.graph))
 
     refine: Refiner | None = None
     if args.llm:
@@ -175,7 +216,7 @@ def main() -> int:
         complete = make_gemini_complete(args.llm_model)
 
         def refine(text: str, keyword_ids: List[str]) -> List[str] | None:
-            return choose_concepts_with_llm(text, keyword_ids, concepts, complete)
+            return choose_concepts_with_llm(text, keyword_ids, concepts, complete, course)
 
     totals = tag_collection(
         client,
