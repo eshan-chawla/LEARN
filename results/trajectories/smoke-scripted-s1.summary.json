@@ -1,0 +1,197 @@
+{
+  "runId": "smoke-scripted-s1",
+  "flags": {
+    "memory": [
+      "none",
+      "raw",
+      "summary",
+      "structured"
+    ],
+    "rag": "none",
+    "critic": false,
+    "sim": "scripted",
+    "seed": 1,
+    "model": "gemini-2.5-flash-lite",
+    "personas": [
+      "p01-chain-rule-gap",
+      "p02-dropout-overfitting-gap"
+    ]
+  },
+  "criticWired": false,
+  "conditions": [
+    {
+      "condition": "M0",
+      "trajectories": 2,
+      "scoredTurns": 20,
+      "excludedTurns": 0,
+      "nextActionAccuracy": {
+        "estimate": 0.65,
+        "lower": 0.5,
+        "upper": 0.8,
+        "n": 2
+      },
+      "unnecessaryRemediation": {
+        "estimate": 0,
+        "lower": 0,
+        "upper": 0,
+        "n": 2
+      },
+      "gapF1": null,
+      "turnsToDetection": null,
+      "misconceptionDetectionRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 2
+      },
+      "misconceptionPersistenceRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 2
+      },
+      "brier": null,
+      "auc": null,
+      "gapMicro": {
+        "precision": null,
+        "recall": 0,
+        "f1": null
+      },
+      "misconceptionFalseAlarms": 0,
+      "maxMemoryChars": 0
+    },
+    {
+      "condition": "M1",
+      "trajectories": 2,
+      "scoredTurns": 20,
+      "excludedTurns": 0,
+      "nextActionAccuracy": {
+        "estimate": 0.65,
+        "lower": 0.5,
+        "upper": 0.8,
+        "n": 2
+      },
+      "unnecessaryRemediation": {
+        "estimate": 0,
+        "lower": 0,
+        "upper": 0,
+        "n": 2
+      },
+      "gapF1": null,
+      "turnsToDetection": null,
+      "misconceptionDetectionRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 2
+      },
+      "misconceptionPersistenceRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 2
+      },
+      "brier": null,
+      "auc": null,
+      "gapMicro": {
+        "precision": null,
+        "recall": 0,
+        "f1": null
+      },
+      "misconceptionFalseAlarms": 0,
+      "maxMemoryChars": 3990
+    },
+    {
+      "condition": "M1b",
+      "trajectories": 2,
+      "scoredTurns": 19,
+      "excludedTurns": 1,
+      "nextActionAccuracy": {
+        "estimate": 0.7222222222222222,
+        "lower": 0.4444444444444444,
+        "upper": 1,
+        "n": 2
+      },
+      "unnecessaryRemediation": {
+        "estimate": 0,
+        "lower": 0,
+        "upper": 0,
+        "n": 2
+      },
+      "gapF1": null,
+      "turnsToDetection": null,
+      "misconceptionDetectionRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 2
+      },
+      "misconceptionPersistenceRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 2
+      },
+      "brier": null,
+      "auc": null,
+      "gapMicro": {
+        "precision": null,
+        "recall": 0,
+        "f1": null
+      },
+      "misconceptionFalseAlarms": 0,
+      "maxMemoryChars": 2229
+    },
+    {
+      "condition": "M2",
+      "trajectories": 2,
+      "scoredTurns": 20,
+      "excludedTurns": 0,
+      "nextActionAccuracy": {
+        "estimate": 0.75,
+        "lower": 0.7,
+        "upper": 0.8,
+        "n": 2
+      },
+      "unnecessaryRemediation": {
+        "estimate": 0,
+        "lower": 0,
+        "upper": 0,
+        "n": 2
+      },
+      "gapF1": null,
+      "turnsToDetection": null,
+      "misconceptionDetectionRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 2
+      },
+      "misconceptionPersistenceRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 2
+      },
+      "brier": {
+        "estimate": 0.2026591103509815,
+        "lower": 0.11531822070196301,
+        "upper": 0.29,
+        "n": 2
+      },
+      "auc": {
+        "estimate": 0.5,
+        "lower": 0.5,
+        "upper": 0.5,
+        "n": 1
+      },
+      "gapMicro": {
+        "precision": null,
+        "recall": 0,
+        "f1": null
+      },
+      "misconceptionFalseAlarms": 0,
+      "maxMemoryChars": 1892
+    }
+  ]
+}

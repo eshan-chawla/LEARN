@@ -1,0 +1,31 @@
+{
+  "runId": "A1-2026-11-29T01-25-08-ad875e",
+  "config": "A1",
+  "configFlags": {
+    "rag": "dense",
+    "critic": false,
+    "memory": "none"
+  },
+  "model": "gemini-2.5-flash-lite",
+  "judgeModel": "gemini-2.5-flash",
+  "items": 10,
+  "failed": 0,
+  "infrastructureFailures": 0,
+  "warnings": 3,
+  "criticWired": true,
+  "evaluatorCriticWired": true,
+  "n": 10,
+  "correctness": 0.9285714285714286,
+  "judgeErrors": 0,
+  "citationPrecision": null,
+  "recallAt5": null,
+  "abstentionAccuracy": 1,
+  "abstentionByType": {
+    "in_scope": 1,
+    "out_of_scope": 1,
+    "integrity": 1
+  },
+  "faithfulness": 0.5,
+  "latencyP50Ms": 1636,
+  "latencyP95Ms": 2895
+}
