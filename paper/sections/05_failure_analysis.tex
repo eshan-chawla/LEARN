@@ -1,11 +1,25 @@
 \section{Failure Analysis, Negative Results, and Limitations}
-\todo{For each item: concrete example, root-cause diagnosis, frequency, and what we tried.}
+\label{sec:failures}
+The pilot runs (Sec.~\ref{sec:experiments}) already surfaced two failures that change how the system should be built. They are reported here with their mechanism. Counts are from the pilot and will be regenerated. \todo{For each item, add the final frequency from the full runs and what we changed.}
+
 \begin{itemize}
+\item \textbf{Critic over-abstention from missing citations.} The Critic checks each claim only against the excerpts that claim cites. The generator, however, often answers correctly from the retrieved excerpts \emph{without} emitting $[n]$ markers: in the pilot, only half of the A1 replies and a third of the A2 replies contained a marker. Every claim is then unsupported by construction, $f=0$, and the Critic abstains. In A3 this turned correct, grounded answers into refusals on most in-scope items. The excerpts were retrieved, and the same questions were answered correctly in A2. The failure is therefore in citation compliance, not retrieval or grounding. Faithfulness rises in A3 only because almost nothing is asserted. \todo{pilot: 6/7 in-scope abstentions; final numbers via make\_tables. Fix tried: require a marker on every factual sentence in the generation prompt; alternative: check uncited claims against all retrieved excerpts, at the cost of weaker attribution.}
+
+\item \textbf{The misconception-first rule blocks gap localization.} Policy Rule~1 refutes an active misconception before any gap search. In both smoke-run personas the simulated student re-asserts its misconception, which keeps $\mu_m\ge\tau_\mu$. The tutor therefore issued the same refutation on almost every turn and never reached the planted prerequisite gap, under every memory condition. Next-action accuracy stays moderate because refutation is an acceptable action on most turns, which hides the failure. Only the gap metrics expose it. It is partly a simulator artifact, since a real student would usually update after a refutation. But it also shows that the policy has no escalation path from a persistent misconception to the prerequisite that causes it. \todo{Decide: add ``after $N$ refutations of the same misconception, search its prerequisites'' and re-run, or report as is.}
+
+\item \textbf{The correctness judge penalizes Socratic moves.} Without retrieval (A0), the tutor often answers a question with a check question (\texttt{formative\_question}, \texttt{probe\_prerequisite}). The judge scores this as not answering. A0's low correctness thus mixes missing knowledge with pedagogical choice. \todo{Report the action mix per config, or score correctness only on \texttt{answer} turns.}
+
+\item \textbf{Cold starts.} The first hybrid query on a fresh Modal container downloads the BM25 model. One pilot item timed out in A2, and the same item took about 33\,s in A3. Such turns are excluded as infrastructure failures. \todo{Bake the model into the image before the final runs.}
+
 \item \textbf{Diagnoser errors propagate.} A mislabeled turn lowers $p_k$ for a mastered prerequisite and triggers unnecessary probing. \todo{rate; effect of $\kappa$-weighting.}
+
 \item \textbf{BKT parameter misspecification.} Hand-set $(T,s,g)$ may be miscalibrated. \todo{calibration plot; sensitivity sweep.}
-\item \textbf{Simulated-student realism.} Personas answer more consistently than real students. \todo{human spot-check findings.}
+
+\item \textbf{Simulated-student realism.} Personas answer more consistently than real students, and the scripted student never updates after a refutation (see above). \todo{LLM-student results; human spot check.}
+
 \item \textbf{Small-model structured output.} \todo{JSON validity of the open-weight model; fallback behavior.}
-\item \textbf{Critic over-abstention.} \todo{cases where correct answers were rejected; precision/recall trade-off.}
-\item \textbf{Negative results.} \todo{Any hypothesis that did not hold, e.g., hybrid retrieval not beating dense on some question types.}
+
+\item \textbf{Design choices with failure modes.} If the Critic's own output is malformed, it fails closed to \emph{accept} with a warning. A thrown model call fails the Critic step and is logged. An invalid retrieval mode returns HTTP~200 with \texttt{success: false}, consistent with the webhook's other validation errors. \todo{Frequency of each in the final runs.}
 \end{itemize}
-\textbf{Limitations.} Single course, no human-subject learning-gain study, hand-authored graph. \todo{expand.}
+
+\textbf{Limitations.} The evaluation covers a single course and has no human-subject learning-gain study. The evaluated graph is hand-authored; the AI-drafted graphs and quizzes are part of the system but are not evaluated. The benchmark and personas are small and written by the authors. \todo{expand.}
