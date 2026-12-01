@@ -1,3 +1,5 @@
+import { loadRecordingsWithPlacement } from '@/lib/class-content/load';
+import { compareContent, type ContentEntry } from '@/lib/class-content/order';
 import { createSupabaseClient } from '@/lib/supabase';
 
 type ProcessingStatus = 'pending' | 'processing' | 'completed' | 'failed';
@@ -94,17 +96,12 @@ export async function buildClassStructuralContext(accessToken: string, classId: 
       .select('id,title,section_id,file_size,processing_status,position,uploaded_at')
       .eq('class_id', classId)
       .order('position', { ascending: true }),
-    supabase
-      .from('recordings')
-      .select('id,title,duration,processing_status,uploaded_at')
-      .eq('class_id', classId)
-      .order('uploaded_at', { ascending: false }),
+    loadRecordingsWithPlacement<RecordingRow>(supabase, classId, 'id,title,duration,processing_status,uploaded_at'),
   ]);
 
   if (classResult.error) throw classResult.error;
   if (sectionsResult.error) throw sectionsResult.error;
   if (booksResult.error) throw booksResult.error;
-  if (recordingsResult.error) throw recordingsResult.error;
 
   if (!classResult.data) {
     return {
@@ -116,7 +113,7 @@ export async function buildClassStructuralContext(accessToken: string, classId: 
 
   const sections = (sectionsResult.data || []) as SectionRow[];
   const books = (booksResult.data || []) as BookRow[];
-  const recordings = (recordingsResult.data || []) as RecordingRow[];
+  const recordings = [...recordingsResult.rows].sort((left, right) => Date.parse(right.uploaded_at) - Date.parse(left.uploaded_at));
   const bookStatusCounts = countByStatus(books);
   const recordingStatusCounts = countByStatus(recordings);
   const knownDurationRecordings = recordings.filter((recording) => typeof recording.duration === 'number');
@@ -126,21 +123,33 @@ export async function buildClassStructuralContext(accessToken: string, classId: 
   );
   const totalBookBytes = books.reduce((total, book) => total + (book.file_size || 0), 0);
 
-  const booksBySection = sections.map((section) => {
-    const sectionBooks = books
-      .filter((book) => book.section_id === section.id)
-      .sort((left, right) => left.position - right.position);
-    return `${section.title}: ${sectionBooks.length} book${sectionBooks.length === 1 ? '' : 's'}${
-      sectionBooks.length > 0 ? ` (${sectionBooks.map((book) => book.title).join(', ')})` : ''
+  // Sections hold PDFs and videos in one shared order (videos joined sections in migration 09).
+  const sectionIds = new Set(sections.map((section) => section.id));
+  const titleByKey = new Map<string, string>();
+  const contentEntries: ContentEntry[] = [
+    ...books.map((book) => {
+      titleByKey.set(`book:${book.id}`, book.title);
+      const sectionId = book.section_id && sectionIds.has(book.section_id) ? book.section_id : null;
+      return { kind: 'book' as const, id: book.id, sectionId, position: book.position, uploadedAt: book.uploaded_at };
+    }),
+    ...recordings.map((recording) => {
+      titleByKey.set(`video:${recording.id}`, recording.title);
+      const sectionId = recording.section_id && sectionIds.has(recording.section_id) ? recording.section_id : null;
+      return { kind: 'video' as const, id: recording.id, sectionId, position: recording.position, uploadedAt: recording.uploaded_at };
+    }),
+  ];
+  const describeSection = (title: string, sectionId: string | null) => {
+    const items = contentEntries.filter((entry) => entry.sectionId === sectionId).sort(compareContent);
+    const pdfCount = items.filter((entry) => entry.kind === 'book').length;
+    const videoCount = items.length - pdfCount;
+    const listed = items.map((entry) => `${titleByKey.get(`${entry.kind}:${entry.id}`)} [${entry.kind === 'book' ? 'PDF' : 'video'}]`);
+    return `${title}: ${pdfCount} book${pdfCount === 1 ? '' : 's'}, ${videoCount} video${videoCount === 1 ? '' : 's'}${
+      listed.length > 0 ? ` (in order: ${listed.join(', ')})` : ''
     }`;
-  });
-  const unassignedBooks = books.filter((book) => book.section_id === null);
-  if (unassignedBooks.length > 0) {
-    booksBySection.push(
-      `Unassigned: ${unassignedBooks.length} book${unassignedBooks.length === 1 ? '' : 's'} (${unassignedBooks
-        .map((book) => book.title)
-        .join(', ')})`
-    );
+  };
+  const contentBySection = sections.map((section) => describeSection(section.title, section.id));
+  if (contentEntries.some((entry) => entry.sectionId === null)) {
+    contentBySection.push(describeSection('Unassigned', null));
   }
 
   const recordingLines = recordings.map((recording) =>
@@ -157,8 +166,10 @@ export async function buildClassStructuralContext(accessToken: string, classId: 
     `Total books: ${books.length}`,
     `Book processing statuses: ${formatStatusCounts(bookStatusCounts)}`,
     `Total uploaded book file size: ${totalBookBytes} bytes`,
-    `Book sections: ${sections.length}`,
-    booksBySection.length > 0 ? `Books by section:\n${booksBySection.join('\n')}` : 'Books by section: none',
+    `Sections: ${sections.length}`,
+    contentBySection.length > 0
+      ? `Content by section (books are PDFs; videos are recordings):\n${contentBySection.join('\n')}`
+      : 'Content by section: none',
     bookLines.length > 0 ? `Book list:\n${bookLines.join('\n')}` : 'Book list: none',
     '',
     `Total videos / lectures / recordings: ${recordings.length}`,
@@ -169,7 +180,7 @@ export async function buildClassStructuralContext(accessToken: string, classId: 
   ].join('\n');
   const detail = [
     'Used the Supabase class database context builder.',
-    'Queried tables: classes (id, name, created_at), book_sections (id, title, position), books (title, section, file size, processing status, position, upload date), and recordings (title, duration, processing status, upload date).',
+    'Queried tables: classes (id, name, created_at), book_sections (id, title, position), books (title, section, file size, processing status, position, upload date), and recordings (title, section, duration, processing status, position, upload date).',
     `Model received: class "${classResult.data.name}", ${books.length} book${books.length === 1 ? '' : 's'} across ${sections.length} section${sections.length === 1 ? '' : 's'}, book statuses (${formatStatusCounts(bookStatusCounts)}), ${recordings.length} recording${recordings.length === 1 ? '' : 's'}, recording statuses (${formatStatusCounts(recordingStatusCounts)}), and ${formatDuration(totalRecordingSeconds)} of known recording duration.`,
   ].join(' ');
 
@@ -182,7 +193,7 @@ export async function buildClassStructuralContext(accessToken: string, classId: 
         excerpt: [
           `${books.length} books`,
           `${recordings.length} recordings`,
-          `${sections.length} book sections`,
+          `${sections.length} sections`,
           `${formatDuration(totalRecordingSeconds)} total known recording duration`,
         ].join('; '),
         score: 1,

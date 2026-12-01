@@ -154,6 +154,8 @@ export interface Database {
           storage_path: string | null;
           duration: number | null;
           processing_status: 'pending' | 'processing' | 'completed' | 'failed';
+          section_id: string | null;
+          position: number;
           uploaded_at: string;
           updated_at: string;
         };
@@ -165,6 +167,8 @@ export interface Database {
           storage_path?: string | null;
           duration?: number | null;
           processing_status?: 'pending' | 'processing' | 'completed' | 'failed';
+          section_id?: string | null;
+          position?: number;
           uploaded_at?: string;
           updated_at?: string;
         };
@@ -176,6 +180,8 @@ export interface Database {
           storage_path?: string | null;
           duration?: number | null;
           processing_status?: 'pending' | 'processing' | 'completed' | 'failed';
+          section_id?: string | null;
+          position?: number;
           uploaded_at?: string;
           updated_at?: string;
         };

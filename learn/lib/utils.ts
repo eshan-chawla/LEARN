@@ -39,3 +39,34 @@ export function debounce<T extends (...args: unknown[]) => unknown>(
     }, wait);
   };
 }
+
+/** Best-effort readable message from an Error, a Supabase/PostgREST error object, or anything else. */
+export function getErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof Error && error.message) return error.message;
+
+  if (typeof error === 'object' && error !== null) {
+    if ('message' in error) {
+      const message = (error as { message?: unknown }).message;
+      if (typeof message === 'string' && message.trim()) return message;
+    }
+
+    if ('details' in error) {
+      const details = (error as { details?: unknown }).details;
+      if (typeof details === 'string' && details.trim()) return details;
+    }
+
+    if ('hint' in error) {
+      const hint = (error as { hint?: unknown }).hint;
+      if (typeof hint === 'string' && hint.trim()) return hint;
+    }
+
+    try {
+      const serialized = JSON.stringify(error);
+      if (serialized && serialized !== '{}') return serialized;
+    } catch {
+      // Ignore serialization issues and use fallback below.
+    }
+  }
+
+  return fallback;
+}

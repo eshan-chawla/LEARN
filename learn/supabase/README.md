@@ -15,6 +15,7 @@ Run these SQL scripts in order in your **Supabase Dashboard → SQL Editor**:
 | 6 | `06_LEARNER_STATE.sql` | Adds the structured learner model: versioned per-class concept graphs, per-student learner state, and an append-only tutor event log |
 | 7 | `07_GRAPH_AUTHORING.sql` | Adds instructor graph authoring and quizzes: editor-only graph drafts with an atomic `publish_concept_graph()`, an instructor-approved multiple-choice question bank (students reach it only through `quiz_items_for_class()` / `check_quiz_answer()`), quiz attempts, and `learner_events.source`. Requires 06; safe to re-run |
 | 8 | `08_QUIZ_GENERATION.sql` | Adds `quiz_generation_jobs` so the editor can track AI question generation (queued → running → completed/failed). Editors only. Requires 07; safe to re-run |
+| 9 | `09_RECORDINGS_IN_SECTIONS.sql` | Lets videos live in sections next to PDFs (the class page's Content tab): adds `recordings.section_id` + `recordings.position`, sharing one order with `books` inside a section. Existing videos start Unassigned, after the unassigned PDFs. Safe to re-run |
 
 ---
 
@@ -35,7 +36,7 @@ Both asset types are uploaded directly from the browser to S3 via a pre-signed P
 ### Tables (`01_SETUP_EVERYTHING.sql`)
 - `classes` — Classes created by users
 - `users` — App user profiles and roles, synced from `auth.users`
-- `recordings` — Video recording metadata (video hosted on S3)
+- `recordings` — Video recording metadata (video hosted on S3); `section_id` + `position` added in 09
 - `books` — PDF metadata (PDF hosted on S3)
 - `notes` — Private markdown notes per user per class
 - `user_class` — User-to-class memberships with `owner` / `manager` / `student` roles
