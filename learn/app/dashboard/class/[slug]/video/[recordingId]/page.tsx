@@ -554,7 +554,7 @@ export default function VideoViewerPage() {
               Retry
             </button>
             <Link
-              href={`/dashboard/class/${slug}?tab=recordings`}
+              href={`/dashboard/class/${slug}?tab=content`}
               className="flex-1 rounded-2xl border border-stone-300 bg-stone-100 px-4 py-2.5 text-center text-stone-700 transition hover:bg-stone-200"
             >
               Back to Class
@@ -578,9 +578,9 @@ export default function VideoViewerPage() {
         <div className="flex flex-col gap-4 px-4 py-4 sm:px-6 md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 flex-1 items-start gap-3">
             <Link
-              href={`/dashboard/class/${recordingResponse.classSlug || slug}?tab=recordings`}
+              href={`/dashboard/class/${recordingResponse.classSlug || slug}?tab=content`}
               className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-stone-200 bg-white/80 text-stone-700 shadow-[0_12px_30px_rgba(28,25,23,0.08)] transition hover:border-stone-300 hover:bg-white"
-              title="Back to videos"
+              title="Back to class content"
             >
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.9} d="M15 19l-7-7 7-7" />
@@ -593,7 +593,7 @@ export default function VideoViewerPage() {
                 </Link>
                 <span className="hidden h-1 w-1 rounded-full bg-stone-300 sm:block" />
                 <Link
-                  href={`/dashboard/class/${recordingResponse.classSlug || slug}?tab=recordings`}
+                  href={`/dashboard/class/${recordingResponse.classSlug || slug}?tab=content`}
                   className="hidden transition hover:text-stone-700 sm:block"
                 >
                   <span>{recordingResponse.className}</span>

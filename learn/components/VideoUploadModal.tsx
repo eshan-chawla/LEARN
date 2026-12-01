@@ -5,12 +5,17 @@ import { supabase } from '@/lib/supabase';
 
 interface VideoUploadModalProps {
   classId: string;
+  /**
+   * Where the videos go (section + first position). Omit before supabase/09_RECORDINGS_IN_SECTIONS.sql
+   * is applied: recordings then have no section_id/position columns.
+   */
+  placement?: { sectionId: string | null; startingPosition: number };
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
 }
 
-export function VideoUploadModal({ classId, isOpen, onClose, onSuccess }: VideoUploadModalProps) {
+export function VideoUploadModal({ classId, placement, isOpen, onClose, onSuccess }: VideoUploadModalProps) {
   const [files, setFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -108,6 +113,7 @@ export function VideoUploadModal({ classId, isOpen, onClose, onSuccess }: VideoU
         storage_path: storagePath,
         duration,
         processing_status: 'pending',
+        ...(placement ? { section_id: placement.sectionId, position: placement.startingPosition + index } : {}),
       })
       .select()
       .single();
