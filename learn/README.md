@@ -6,13 +6,17 @@ A Next.js application that helps students organize their classes, upload PDFs wi
 
 ## Features
 
-- **Class Management**: Create and organize multiple classes with slug-based URLs
+- **Class Management**: Create and organize multiple classes with slug-based URLs; owners and managers can edit, members can view
+- **Content tab**: PDFs and lecture videos together in instructor-ordered sections
 - **PDF Upload & Processing**: Upload PDFs that are processed into page-aware embeddings with rich metadata for retrieval
 - **Video Transcript Processing**: Process uploaded class recordings into timestamped transcript embeddings for retrieval
+- **Ask AI**: cited answers about a book or a recording
+- **Adaptive Tutor + Mastery Map** (`/dashboard/class/<slug>/tutor`): the learner-state tutor (diagnose → state update → policy → retrieval → answer → grounding Critic), with "Why this response" shown for every turn
+- **Concept-Graph Editor** (`/dashboard/class/<slug>/concepts`, editors only): drafts, live validation, diff, atomic publish, version history, JSON import/export, and **Draft with AI** from the lecture PDFs
+- **Question Bank and Quizzes**: AI-drafted multiple-choice questions that the instructor approves; students take adaptive or per-concept quizzes that update their mastery map
 - **Private Markdown Notes**: Take personal markdown notes for each class
-- **Video Recordings**: Upload, watch, and process lecture recordings
 - **Secure Authentication**: Email/password authentication with Supabase
-- **Row-Level Security**: All data is isolated per user
+- **Row-Level Security**: data is isolated per user and class; students reach quiz items only through RPCs that never return the answer
 
 ## Tech Stack
 
@@ -27,7 +31,7 @@ A Next.js application that helps students organize their classes, upload PDFs wi
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 22.12+ (vitest can't load its config on older versions)
 - Supabase account
 - Modal account (for PDF and video processing)
 - Python 3.11+ (for Modal deployment)
@@ -48,6 +52,11 @@ Follow the complete guide in `supabase/README.md`:
 2. Run the SQL scripts in order:
    - `00_DELETE_EVERYTHING.sql` (if resetting)
    - `01_SETUP_EVERYTHING.sql` (database tables)
+   - `06_LEARNER_STATE.sql` (concept graphs, learner states, events)
+   - `07_GRAPH_AUTHORING.sql`, `08_QUIZ_GENERATION.sql` (graph drafts, publishing, question bank, quizzes)
+   - `09_RECORDINGS_IN_SECTIONS.sql` (videos in Content-tab sections)
+
+   02–05 only upgrade older databases; skip them on a fresh one.
 
 ### 3. Environment Variables
 
@@ -86,6 +95,11 @@ MODAL_WEBHOOK_URL=your-modal-webhook-url
 MODAL_VIDEO_WEBHOOK_URL=your-modal-video-webhook-url
 MODAL_WEBHOOK_SECRET=your-modal-webhook-secret
 MODAL_RETRIEVAL_WEBHOOK_URL=your-modal-retrieval-webhook-url
+MODAL_AUTHORING_WEBHOOK_URL=your-modal-authoring-webhook-url   # AI graph drafts + question generation
+
+# Tutor and experiments
+TUTOR_RAG_MODE=dense            # or hybrid
+EVAL_CLASS_ID=class-uuid        # eval scripts only
 
 # Qdrant Configuration (server-side routes)
 QDRANT_URL=your-qdrant-url
@@ -114,7 +128,7 @@ modal secret create modal-webhook-secret MODAL_WEBHOOK_SECRET=...
 modal deploy modal/app.py
 ```
 
-After deployment, copy the PDF processing webhook URL, the video processing webhook URL, and the retrieval webhook URL to your `.env.local`.
+After deployment, copy the four webhook URLs (PDF processing, video processing, retrieval, authoring) to your `.env.local`.
 
 ### 5. Run Development Server
 
@@ -128,28 +142,28 @@ Open [http://localhost:3000](http://localhost:3000) to see the application.
 
 ```
 learn/
-├── app/                      # Next.js App Router
-│   ├── api/                  # API routes
-│   │   ├── process-pdf/      # PDF processing endpoint
-│   │   └── process-video/    # Video transcript processing endpoint
-│   ├── auth/                 # Authentication pages
-│   ├── dashboard/            # Dashboard and class pages
-│   └── layout.tsx            # Root layout
-├── supabase/                 # Database setup
-│   ├── 00_DELETE_EVERYTHING.sql
-│   ├── 01_SETUP_EVERYTHING.sql
-│   └── README.md
-├── modal/                    # Modal serverless functions
-│   ├── app.py                # Modal app entrypoint
-│   ├── jobs/                 # Background jobs
-│   ├── webhooks/             # Webhook entrypoints
-│   ├── lib/                  # Shared helpers
-│   ├── pdf_processor.py      # Backward-compatible deploy shim
-│   ├── requirements.txt      # Python dependencies
-│   └── DEPLOYMENT.md         # Deployment guide
-└── utils/                    # Utility functions
-    └── supabase/             # Supabase client setup
+├── app/                              # Next.js App Router
+│   ├── api/
+│   │   ├── process-pdf/, process-video/   # start Modal ingestion
+│   │   ├── books/…/ask-ai, recordings/…/ask-ai, retrieval/…
+│   │   ├── tutor/[classId]/               # one tutor turn (learner state load → pipeline → save)
+│   │   ├── classes/[classId]/concept-graph/   # graph, drafts, AI draft, publish (editors)
+│   │   ├── classes/[classId]/quiz-items/      # question bank, generate, bulk approve (editors)
+│   │   └── quiz/[classId]/                    # next question, answer (members)
+│   ├── dashboard/class/[slug]/       # class page, tutor/, concepts/, book/, video/
+│   └── signin/, signup/
+├── components/                       # TutorPanel, MasteryMap, ConceptDagView, QuizPanel,
+│                                     # graph-editor/, class-content/
+├── lib/
+│   ├── tutor/                        # learner state, policy, pipeline, Critic, graph validate/diff
+│   ├── graph-authoring/, quiz-bank/, quiz/
+│   ├── retrieval/, ask-ai/, auth/, class-content/
+├── eval/                             # A0–A3 single-turn and M0–M2 trajectory runners
+├── scripts/                          # graph:build, graph:seed
+└── supabase/                         # SQL 00–09 + README
 ```
+
+The Modal functions live in `../modal/` at the repo root, not inside `learn/`.
 
 ## How It Works
 
@@ -209,10 +223,10 @@ learn/
 npm run build
 ```
 
-### Lint
+### Test gate (run before every push)
 
 ```bash
-npm run lint
+npm test && npx tsc --noEmit && npx eslint lib app eval
 ```
 
 ## Deployment

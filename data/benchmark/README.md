@@ -23,8 +23,8 @@ The file has one JSON object per line.
 2. The gold answer is written from the slides, not from memory.
 3. Questions are phrased the way a student would write them, not copied from a slide.
 
-**Status:** the 10 `st-e-*` items are drafts. Their in-scope `gold_sources` are `null` until the lecture PDFs are uploaded and the pages are checked. Until then, Recall@5 and citation precision are reported as `null` rather than guessed.
+**Status (Dec 1):** the 10 `st-e-*` items (7 in-scope, 2 out-of-scope, 1 integrity) are drafts, and the Nov 28 pilot ran A0–A3 on them (`results/single_turn/`). Their in-scope `gold_sources` are `null` until the pages are checked against the uploaded PDFs: the lecture PDFs are processed in class `de4a6f9d-…`, with file names like `CMPE258 Lecture6 0908.pdf`. Until then, Recall@5 and citation precision are reported as `null` rather than guessed. Since the handover, Eshan writes both halves. Second-half items keep the `st-j-*` ids, with `author: "eshan"`. Target: about 50 items.
 
 ## `trajectories/`: multi-turn personas (M0–M2)
 
-Joao owns this directory; the format is in `handoff.md` (J3).
+Joao wrote the format and the first two personas (`p01`, `p02`). The format and rules are in `trajectories/README.md`. Eshan writes the rest; target 12–16.

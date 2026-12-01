@@ -49,9 +49,10 @@ cd learn && cp .env.local.example .env.local
 | `MODAL_WEBHOOK_URL` | `https://<workspace>--pdf-processor-process-pdf-webhook.modal.run` | PDF processing |
 | `MODAL_VIDEO_WEBHOOK_URL` | `https://<workspace>--pdf-processor-process-video-webhook.modal.run` | video processing |
 | `MODAL_RETRIEVAL_WEBHOOK_URL` | `https://<workspace>--pdf-processor-search-content-webhook.modal.run` | retrieval (Ask AI, tutor, eval) |
+| `MODAL_AUTHORING_WEBHOOK_URL` | `https://<workspace>--pdf-processor-authoring-webhook.modal.run` | "Draft with AI" graphs and AI question generation in the concept-graph editor |
 | `MODAL_WEBHOOK_SECRET` | the random string from §1 #8 | all Modal calls |
 | `QDRANT_URL`, `QDRANT_API_KEY` | Qdrant cluster | app (structure queries) |
-| `TUTOR_RAG_MODE` | `dense` (switch to `hybrid` after Joao's hybrid retrieval is deployed) | `/api/tutor` |
+| `TUTOR_RAG_MODE` | `dense` (default) or `hybrid`. Hybrid retrieval is deployed and the collection is in the hybrid layout, so both work | `/api/tutor` |
 | `EVAL_CLASS_ID` | UUID of the class holding the lecture PDFs (§3.7) | eval scripts only |
 | `MODAL_RETRIEVAL_TIMEOUT_MS`, `ASK_AI_TIMEOUT_MS` | optional; defaults are 15000 and 25000 | per-call timeouts that keep one slow call inside the 60 s function limit |
 
@@ -81,7 +82,7 @@ Add **every** variable from `learn/.env.local` except `EVAL_CLASS_ID` (Project �
 
 ### 3.1 Supabase (database + auth)
 1. Create a project (free plan) and pick a region close to you.
-2. **SQL Editor:** run `learn/supabase/01_SETUP_EVERYTHING.sql`, then `learn/supabase/06_LEARNER_STATE.sql`. On a fresh database, scripts 02–05 are **not** needed, because they only upgrade older databases.
+2. **SQL Editor:** run `learn/supabase/01_SETUP_EVERYTHING.sql`, then `06_LEARNER_STATE.sql`, `07_GRAPH_AUTHORING.sql`, `08_QUIZ_GENERATION.sql` and `09_RECORDINGS_IN_SECTIONS.sql`, in that order. On a fresh database, scripts 02–05 are **not** needed, because they only upgrade older databases. 06–09 are safe to re-run; see `learn/supabase/README.md` for what each adds.
 3. **Authentication → Providers:** enable Email.
 4. **Authentication → URL Configuration:** set Site URL to `http://localhost:3000` for now. You'll add the Vercel URL in 3.5.
 5. Copy the Project URL, `anon` key and `service_role` key into `.env.local`.
@@ -135,8 +136,9 @@ modal secret create gemini-api-key GEMINI_API_KEY=...
 modal secret create modal-webhook-secret MODAL_WEBHOOK_SECRET=...
 modal deploy modal/app.py
 ```
-- The deploy prints 3 webhook URLs (`...process-pdf-webhook`, `...process-video-webhook`, `...search-content-webhook`). Copy them into `.env.local`.
-- Invite Joao to the workspace: Modal dashboard → Settings → Members.
+- The deploy prints 4 webhook URLs (`...process-pdf-webhook`, `...process-video-webhook`, `...search-content-webhook`, `...authoring-webhook`). Copy them into `.env.local` and Vercel.
+- The authoring webhook runs the AI graph draft and question generation as background Modal jobs (up to 15 minutes), because they don't fit in a 60 s Vercel function. Details: `modal/DEPLOYMENT.md`.
+- Windows: set `PYTHONUTF8=1` before `modal deploy`, because the CLI prints ✓ characters.
 
 ### 3.5 Vercel (frontend + API)
 1. New Project → import `eshan-chawla/LEARN` → **Root Directory: `learn`** (the framework is auto-detected as Next.js).
@@ -160,14 +162,18 @@ curl -s "$GLM_BASE_URL/chat/completions" -H "Authorization: Bearer $GLM_API_KEY"
 2. Create the class (e.g. "Deep Learning") and upload the lecture PDFs.
 3. Wait until each book shows **completed**: the `books.processing_status` column, or the badge in the UI.
 4. Copy the class UUID (`select id, name from classes;`) into `EVAL_CLASS_ID`.
-5. Seed the concept graph for the class:
-   ```bash
-   cd learn && npm run graph:seed -- --class <class-uuid>
-   ```
-   Expected: `Seeded concept graph v1 (31 concepts) for class <uuid>`.
-6. Smoke test:
+5. Give the class a concept graph, in one of two ways:
+   - **In the app (any class owner or manager):** Class → **Concept graph** → import `data/concept_graph/dl_course.json`, or **Draft with AI** from the uploaded PDFs, review it, then **Publish**. For the research class, use AI drafting only in *extend* mode, so the 31 frozen concept ids are kept.
+   - **From the CLI** (needs `SUPABASE_SERVICE_ROLE_KEY`):
+     ```bash
+     cd learn && npm run graph:seed -- --class <class-uuid>
+     ```
+     Expected: `Seeded concept graph v1 (31 concepts) for class <uuid>`.
+6. Optional, for quizzes: in the editor's **Questions** tab, generate questions, then approve them. Students only ever see approved items.
+7. Smoke test:
    - **Ask AI** on a book should give an answer with an `[n]` citation that opens the right page.
-   - **Class → Tutor**: answer a check question wrongly. The concept should turn amber or red on the mastery map, and "Why this response" should show the decision.
+   - **Class → Tutor**: answer a check question wrongly. The concept should turn amber or red on the mastery map, and "Why this response" should show the decision and a `Critic: …` line.
+   - **Quiz me** on the mastery map (if questions are approved): answers should change the map live.
 
 ---
 
@@ -190,10 +196,13 @@ cd learn
 npm run graph:build                                   # merge data/concept_graph parts → dl_course.json
 npm run eval:single -- --config A1 --limit 10         # pilot (A0 | A1 | A2 | A3)
 npm run eval:single -- --config A0                    # full benchmark, one config at a time
+npm run eval:traj -- --memory all --rag none --sim scripted --seed 1 --limit 2 --run-id smoke-scripted-s1   # M0–M2 smoke run
+cd .. && pip install -r analysis/requirements.txt && python analysis/make_all.py   # → paper/tables, paper/figures
 ```
 
-- Outputs go to `results/single_turn/<run-id>.jsonl` and `.summary.json`. Commit them; the paper's numbers must come from these files.
-- The multi-turn memory experiments (`eval/run-trajectories.ts`) and the plots (`analysis/`) are Joao's items. See `docs/WORKPLAN.md`.
+- Outputs go to `results/single_turn/<run-id>.jsonl` and `results/trajectories/<run-id>.jsonl`, each with a `.summary.json`. Commit them; the paper's numbers must come from these files.
+- A2/A3 and `--rag hybrid` need the hybrid collection layout (already in place) and `EVAL_CLASS_ID`. A0 and `--rag none` need only `GEMINI_API_KEY`.
+- Node 22.12 or newer is required (vitest can't load its config on older versions).
 
 ## 6. Troubleshooting
 
@@ -204,5 +213,9 @@ npm run eval:single -- --config A0                    # full benchmark, one conf
 | Books stuck in `processing` | open Modal → app `pdf-processor` → logs; usually a wrong Modal secret name or value |
 | Tutor returns 404 "No concept graph for this class" | run `npm run graph:seed -- --class <uuid>` |
 | Tutor returns 409 | two tabs sent at once; resend |
-| Retrieval step fails with "Hybrid retrieval was requested but the webhook did not serve it" | `TUTOR_RAG_MODE=hybrid` or `--config A2/A3` used before hybrid retrieval (J1) is deployed. Use `dense` until then |
+| Retrieval step fails with "Hybrid retrieval was requested but the webhook did not serve it" | the deployed Modal app is older than the hybrid-retrieval code; redeploy `modal/app.py` from `main` |
+| First hybrid request after a while times out | the container downloads the BM25 model on a cold start; retry, or bake the model into the Modal image |
+| Tutor often replies "I can't give a well-supported answer…" to course questions | the Critic abstains when the reply has no `[n]` citations (known issue, see the pilot results in `README.md`) |
+| Eval run prints "API key not valid" on every turn | `GEMINI_API_KEY` in `learn/.env.local` is stale; it is separate from the one in Vercel |
+| "Draft with AI" or "Generate questions" does nothing | `MODAL_AUTHORING_WEBHOOK_URL` is missing, or 07/08 SQL hasn't been run |
 | Every request fails after a week of inactivity | the Supabase project is paused; restore it in the dashboard |
