@@ -6,7 +6,14 @@ import pytest
 
 from fakes import FakeSupabase, ScriptedComplete, fixed_now
 from jobs.generate_quiz_items import run_generation
-from lib.quiz_generation import build_quiz_prompt, normalize_stem, search_query, validate_quiz_item, validate_quiz_items
+from lib.quiz_generation import (
+    MAX_FEEDBACK_CHARS,
+    build_quiz_prompt,
+    normalize_stem,
+    search_query,
+    validate_quiz_item,
+    validate_quiz_items,
+)
 
 CONCEPT = {
     "id": "chain_rule",
@@ -26,7 +33,7 @@ def item(**overrides):
         "stem": "What is d/dx of sin(x^2)?",
         "options": [
             {"text": "2x cos(x^2)", "misconception_id": None},
-            {"text": "cos(x^2) + 2x", "misconception_id": "chain_rule.M1"},
+            {"text": "cos(x^2) + 2x", "misconception_id": "chain_rule.M1", "feedback": "  Adding the derivatives\n treats the\tcomposition like a sum. "},
             {"text": "cos(2x)", "misconception_id": None},
             {"text": "2x sin(x^2)", "misconception_id": None},
         ],
@@ -47,10 +54,14 @@ def test_valid_item_is_normalized_with_deduped_sources():
     assert valid == {
         "stem": "What is d/dx of sin(x^2)?",
         "options": [
-            {"text": "2x cos(x^2)", "misconception_id": None},
-            {"text": "cos(x^2) + 2x", "misconception_id": "chain_rule.M1"},
-            {"text": "cos(2x)", "misconception_id": None},
-            {"text": "2x sin(x^2)", "misconception_id": None},
+            {"text": "2x cos(x^2)", "misconception_id": None, "feedback": None},
+            {
+                "text": "cos(x^2) + 2x",
+                "misconception_id": "chain_rule.M1",
+                "feedback": "Adding the derivatives treats the composition like a sum.",
+            },
+            {"text": "cos(2x)", "misconception_id": None, "feedback": None},
+            {"text": "2x sin(x^2)", "misconception_id": None, "feedback": None},
         ],
         "correct_index": 0,
         "explanation": "Multiply the outer derivative by the inner one.",
@@ -238,3 +249,19 @@ def test_failure_patch_errors_are_swallowed():
     supabase = supabase_with(fail_on={"patch:quiz_generation_jobs"})
     result = run(supabase, ScriptedComplete([]))
     assert result["success"] is False and result["error"] == "patch quiz_generation_jobs failed"
+
+
+def test_option_feedback_is_clipped_and_optional():
+    options = [dict(o) for o in item()["options"]]
+    options[2]["feedback"] = "x" * (MAX_FEEDBACK_CHARS + 50)
+    options[3]["feedback"] = "   "
+    valid, reason = validate_quiz_item(item(options=options), CONCEPT, EXCERPTS)
+    assert reason is None
+    assert len(valid["options"][2]["feedback"]) == MAX_FEEDBACK_CHARS
+    assert valid["options"][3]["feedback"] is None
+
+
+def test_prompt_asks_for_feedback_on_every_option():
+    prompt = build_quiz_prompt(CONCEPT, EXCERPTS, 3, "dl")
+    assert "every option has feedback" in prompt
+    assert '"feedback": "..."' in prompt

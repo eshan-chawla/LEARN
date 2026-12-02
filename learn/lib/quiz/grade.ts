@@ -1,7 +1,7 @@
 import type { ConceptGraph } from '@/lib/tutor/concept-graph';
 import type { LearnerState, Observation } from '@/lib/tutor/types';
 
-/** What check_quiz_answer() returns for one answered item (see supabase/07_GRAPH_AUTHORING.sql). */
+/** What check_quiz_answer() returns for one answered item (supabase/07_GRAPH_AUTHORING.sql, 10_QUIZ_FEEDBACK.sql). */
 export interface QuizCheck {
   conceptId: string;
   correct: boolean;
@@ -10,6 +10,8 @@ export interface QuizCheck {
   sources: QuizSource[];
   chosenMisconceptionId: string | null;
   testedMisconceptionIds: string[];
+  /** Per-option feedback aligned with the options (supabase/10); empty before that migration. */
+  optionFeedback: Array<string | null>;
 }
 
 export interface QuizSource {

@@ -29,7 +29,11 @@ type ItemRecord = {
 export function toQuizItemRow(record: ItemRecord): QuizItemRow {
   const options: QuizOption[] = (Array.isArray(record.options) ? record.options : []).map((option) => {
     const o = (option && typeof option === 'object' ? option : {}) as Record<string, unknown>;
-    return { text: String(o.text ?? ''), misconceptionId: typeof o.misconception_id === 'string' && o.misconception_id ? o.misconception_id : null };
+    return {
+      text: String(o.text ?? ''),
+      misconceptionId: typeof o.misconception_id === 'string' && o.misconception_id ? o.misconception_id : null,
+      feedback: typeof o.feedback === 'string' && o.feedback.trim() ? o.feedback.trim() : null,
+    };
   });
   return {
     id: record.id,
@@ -65,7 +69,7 @@ function contentColumns(content: Partial<QuizItemContent>) {
     ...(content.conceptId !== undefined ? { concept_id: content.conceptId } : {}),
     ...(content.stem !== undefined ? { stem: content.stem } : {}),
     ...(content.options !== undefined
-      ? { options: content.options.map((o) => ({ text: o.text, misconception_id: o.misconceptionId })) }
+      ? { options: content.options.map((o) => ({ text: o.text, misconception_id: o.misconceptionId, feedback: o.feedback ?? null })) }
       : {}),
     ...(content.correctIndex !== undefined ? { correct_index: content.correctIndex } : {}),
     ...(content.explanation !== undefined ? { explanation: content.explanation } : {}),

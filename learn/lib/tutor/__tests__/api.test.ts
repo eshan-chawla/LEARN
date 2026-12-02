@@ -26,6 +26,7 @@ describe('masteryView', () => {
     const view = masteryView(MINI_SPEC, state);
     expect(Object.keys(view).sort()).toEqual([...graph.conceptIds].sort());
     expect(view.backprop.status).toBe('misconception');
+    expect(view.backprop.misconceptions).toEqual(['backprop.M1']);
     expect(view.derivatives).toEqual({ mastery: 0.3, status: 'unknown' });
   });
 

@@ -6,7 +6,7 @@ import type { MasteryView } from '@/lib/tutor/api';
 import type { ConceptGraphSpec, ConceptStatus } from '@/lib/tutor/types';
 
 const STATUS_STYLE: Record<ConceptStatus, { fill: string; stroke: string; label: string }> = {
-  unknown: { fill: '#e2e8f0', stroke: '#94a3b8', label: 'Not assessed' },
+  unknown: { fill: '#e2e8f0', stroke: '#94a3b8', label: 'Not started' },
   learning: { fill: '#fde68a', stroke: '#d97706', label: 'Learning' },
   mastered: { fill: '#a7f3d0', stroke: '#059669', label: 'Mastered' },
   misconception: { fill: '#fecdd3', stroke: '#e11d48', label: 'Misconception' },

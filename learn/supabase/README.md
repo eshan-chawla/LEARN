@@ -16,6 +16,7 @@ Run these SQL scripts in order in your **Supabase Dashboard → SQL Editor**:
 | 7 | `07_GRAPH_AUTHORING.sql` | Adds instructor graph authoring and quizzes: editor-only graph drafts with an atomic `publish_concept_graph()`, an instructor-approved multiple-choice question bank (students reach it only through `quiz_items_for_class()` / `check_quiz_answer()`), quiz attempts, and `learner_events.source`. Requires 06; safe to re-run |
 | 8 | `08_QUIZ_GENERATION.sql` | Adds `quiz_generation_jobs` so the editor can track AI question generation (queued → running → completed/failed). Editors only. Requires 07; safe to re-run |
 | 9 | `09_RECORDINGS_IN_SECTIONS.sql` | Lets videos live in sections next to PDFs (the class page's Content tab): adds `recordings.section_id` + `recordings.position`, sharing one order with `books` inside a section. Existing videos start Unassigned, after the unassigned PDFs. Safe to re-run |
+| 10 | `10_QUIZ_FEEDBACK.sql` | Per-option quiz feedback: each option in `quiz_items.options` may carry `feedback` (why it is wrong or right), and `check_quiz_answer()` returns it as `option_feedback` after the student answers. No table changes. Requires 07; safe to re-run |
 
 ---
 

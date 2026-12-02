@@ -21,6 +21,7 @@ MAX_EXCERPT_CHARS = 1800
 MAX_STEM_CHARS = 1000
 MAX_OPTION_CHARS = 400
 MAX_EXPLANATION_CHARS = 1500
+MAX_FEEDBACK_CHARS = 600
 MAX_EXISTING_STEMS_IN_PROMPT = 20
 
 
@@ -73,13 +74,19 @@ def build_quiz_prompt(
         "misconception, not silly\n"
         "- test understanding (why, what happens if, which is true), not trivia or wording from the slides\n"
         "- base every question on the lecture excerpts below and cite the excerpt numbers you used in source_refs\n"
-        "- the explanation says why the answer is right and why the tempting wrong option is wrong\n\n"
+        "- the explanation says why the answer is right and why the tempting wrong option is wrong\n"
+        "- every option has feedback for a student who picked it (1-2 sentences): for a wrong option, why it is "
+        "tempting and exactly why it is wrong (name the mistaken idea if it reflects a misconception); for the "
+        "correct option, why it is right. Never just say \"incorrect\" and do not refer to options by letter\n\n"
         f"{misconception_block}"
         f"{avoid_block}"
         f"Lecture excerpts:\n{excerpt_block}\n\n"
-        'Answer with JSON only: {"questions": [{"stem": "...", "options": [{"text": "...", "misconception_id": null}, '
-        '{"text": "...", "misconception_id": "<id or null>"}, {"text": "...", "misconception_id": null}, '
-        '{"text": "...", "misconception_id": null}], "correct_index": 0, "explanation": "...", "source_refs": [1]}]}'
+        'Answer with JSON only: {"questions": [{"stem": "...", "options": ['
+        '{"text": "...", "misconception_id": null, "feedback": "..."}, '
+        '{"text": "...", "misconception_id": "<id or null>", "feedback": "..."}, '
+        '{"text": "...", "misconception_id": null, "feedback": "..."}, '
+        '{"text": "...", "misconception_id": null, "feedback": "..."}], '
+        '"correct_index": 0, "explanation": "...", "source_refs": [1]}]}'
     )
 
 
@@ -144,7 +151,14 @@ def validate_quiz_item(
             return None, "duplicate options"
         seen.add(key)
         misconception_id = str(option.get("misconception_id") or "").strip()
-        options.append({"text": text, "misconception_id": misconception_id if misconception_id in valid_misconceptions else None})
+        feedback = re.sub(r"\s+", " ", str(option.get("feedback") or "")).strip()[:MAX_FEEDBACK_CHARS] or None
+        options.append(
+            {
+                "text": text,
+                "misconception_id": misconception_id if misconception_id in valid_misconceptions else None,
+                "feedback": feedback,
+            }
+        )
 
     correct_index = _strict_int(raw.get("correct_index"))
     if correct_index is None or not 0 <= correct_index < OPTION_COUNT:

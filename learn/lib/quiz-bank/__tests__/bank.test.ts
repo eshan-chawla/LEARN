@@ -4,6 +4,7 @@ import {
   bulkSetStatus,
   createItem,
   deleteItem,
+  explainItem,
   getBank,
   startGeneration,
   STALLED_JOB_MS,
@@ -22,10 +23,10 @@ const good = {
   conceptId: 'backprop',
   stem: '  Which way do gradients flow?  ',
   options: [
-    { text: 'Backward from the loss', misconceptionId: null },
-    { text: 'Forward from the input', misconceptionId: 'backprop.M1' },
-    { text: 'Both ways at once', misconceptionId: null },
-    { text: 'They do not flow', misconceptionId: null },
+    { text: 'Backward from the loss', misconceptionId: null, feedback: null },
+    { text: 'Forward from the input', misconceptionId: 'backprop.M1', feedback: null },
+    { text: 'Both ways at once', misconceptionId: null, feedback: null },
+    { text: 'They do not flow', misconceptionId: null, feedback: null },
   ],
   correctIndex: 0,
   explanation: 'The chain rule runs from the loss back.',
@@ -202,5 +203,65 @@ describe('startGeneration', () => {
     };
     expect(await startGeneration(store, failing, { classId: CLASS, userId: USER, body: { conceptIds: ['backprop'] } })).toMatchObject({ status: 503 });
     expect(jobs[0]).toMatchObject({ status: 'failed', errorMessage: 'not configured' });
+  });
+});
+
+describe('per-option feedback', () => {
+  it('validates and trims feedback, and rejects overly long feedback', () => {
+    const options = good.options.map((o, i) => (i === 1 ? { ...o, feedback: '  Gradients start at the loss.  ' } : o));
+    const result = validateQuizItemContent({ ...good, options }, MINI_SPEC);
+    expect(result.ok && result.content.options.map((o) => o.feedback)).toEqual([null, 'Gradients start at the loss.', null, null]);
+
+    const tooLong = good.options.map((o, i) => (i === 2 ? { ...o, feedback: 'x'.repeat(601) } : o));
+    const rejected = validateQuizItemContent({ ...good, options: tooLong }, MINI_SPEC);
+    expect(!rejected.ok && rejected.errors).toEqual(['The explanation for option 3 is longer than 600 characters.']);
+  });
+});
+
+describe('explainItem', () => {
+  async function seeded() {
+    const bank = memoryBank();
+    const created = await createItem(bank.store, { classId: CLASS, userId: USER, body: good });
+    if (!created.ok) throw new Error('seed failed');
+    return { ...bank, id: created.item.id };
+  }
+
+  it('fills in missing feedback with the model and keeps feedback that already exists', async () => {
+    const { store, items, id } = await seeded();
+    items.set(id, { ...items.get(id)!, options: items.get(id)!.options.map((o, i) => (i === 2 ? { ...o, feedback: 'Instructor wrote this.' } : o)) });
+    const prompts: string[] = [];
+    const result = await explainItem(
+      store,
+      async (prompt) => {
+        prompts.push(prompt);
+        return JSON.stringify({ feedback: ['Right.', 'Gradients start at the loss.', 'Model text.', 'They do flow.'] });
+      },
+      { classId: CLASS, itemId: id }
+    );
+    expect(result.ok && result.item.options.map((o) => o.feedback)).toEqual(['Right.', 'Gradients start at the loss.', 'Instructor wrote this.', 'They do flow.']);
+    expect(result.ok && result.item.status).toBe('approved');
+    expect(prompts[0]).toContain('gradients flow forward from the input to the loss');
+    expect(prompts[0]).toContain('Backward from the loss [CORRECT]');
+  });
+
+  it('does nothing when every wrong option already has feedback', async () => {
+    const { store, items, id } = await seeded();
+    items.set(id, { ...items.get(id)!, options: items.get(id)!.options.map((o, i) => (i === 0 ? o : { ...o, feedback: 'Done.' })) });
+    let calls = 0;
+    const result = await explainItem(store, async () => ((calls += 1), '{}'), { classId: CLASS, itemId: id });
+    expect(result.ok).toBe(true);
+    expect(calls).toBe(0);
+  });
+
+  it('reports unusable replies, model failures and missing questions', async () => {
+    const { store, id } = await seeded();
+    expect(await explainItem(store, async () => 'no json here', { classId: CLASS, itemId: id })).toMatchObject({ ok: false, status: 502 });
+    expect(await explainItem(store, async () => JSON.stringify({ feedback: ['only one'] }), { classId: CLASS, itemId: id })).toMatchObject({ ok: false, status: 502 });
+    expect(
+      await explainItem(store, async () => {
+        throw new Error('quota');
+      }, { classId: CLASS, itemId: id })
+    ).toMatchObject({ ok: false, status: 502, error: expect.stringContaining('quota') });
+    expect(await explainItem(store, async () => '{}', { classId: CLASS, itemId: 'missing' })).toMatchObject({ ok: false, status: 404 });
   });
 });

@@ -6,6 +6,7 @@ export const MAX_OPTIONS = 6;
 export const MAX_STEM_CHARS = 1000;
 export const MAX_OPTION_CHARS = 400;
 export const MAX_EXPLANATION_CHARS = 2000;
+export const MAX_FEEDBACK_CHARS = 600;
 export const QUIZ_ITEM_STATUSES: QuizItemStatus[] = ['pending', 'approved', 'rejected'];
 
 export function isQuizItemStatus(value: unknown): value is QuizItemStatus {
@@ -17,8 +18,9 @@ const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' 
 /**
  * Checks an instructor-written or edited question against the active graph. Returns the cleaned
  * content or every problem found. Mirrors the database CHECKs and the AI job's rules: distinct
- * non-empty options, a correct index in range, and misconception tags only on wrong options and
- * only from the item's own concept (they drive misconception evidence in the learner model).
+ * non-empty options, a correct index in range, misconception tags only on wrong options and only
+ * from the item's own concept (they drive misconception evidence in the learner model), and
+ * optional per-option feedback of bounded length.
  */
 export function validateQuizItemContent(
   input: unknown,
@@ -48,7 +50,11 @@ export function validateQuizItemContent(
     else if (text.length > MAX_OPTION_CHARS) errors.push(`Option ${index + 1} is longer than ${MAX_OPTION_CHARS} characters.`);
     const tag = typeof o.misconceptionId === 'string' && o.misconceptionId ? o.misconceptionId : null;
     if (tag && !misconceptionIds.has(tag)) errors.push(`Option ${index + 1} is tagged with "${tag}", which is not a misconception of this concept.`);
-    return { text, misconceptionId: tag };
+    const feedback = typeof o.feedback === 'string' && o.feedback.trim() ? o.feedback.trim() : null;
+    if (feedback && feedback.length > MAX_FEEDBACK_CHARS) {
+      errors.push(`The explanation for option ${index + 1} is longer than ${MAX_FEEDBACK_CHARS} characters.`);
+    }
+    return { text, misconceptionId: tag, feedback };
   });
   const seen = new Set<string>();
   options.forEach((option, index) => {

@@ -98,6 +98,17 @@ describe('answerQuestion', () => {
     expect(second.ok && [...second.newlyReady].sort()).toEqual(['chain_rule', 'gradient_descent']);
   });
 
+  it('returns the chosen option, per-option feedback and the chosen misconception', async () => {
+    const feedback = ['Right: it runs backward.', 'Tempting, but gradients start at the loss.', null, null];
+    const quiz = memoryQuizStore([item('b1', 'backprop', { misconceptionIds: [null, 'backprop.M1', null, null], feedback })]);
+    const tutor = memoryTutorStore(GRAPH);
+    const wrong = await answerQuestion(quiz.store, tutor.store, { userId: USER, classId: CLASS, itemId: 'b1', chosenIndex: 1, sessionId: 's1' });
+    expect(wrong).toMatchObject({ ok: true, chosenIndex: 1, optionFeedback: feedback, chosenMisconceptionId: 'backprop.M1' });
+
+    const right = await answerQuestion(quiz.store, tutor.store, { userId: USER, classId: CLASS, itemId: 'b1', chosenIndex: 0, sessionId: 's2' });
+    expect(right).toMatchObject({ ok: true, correct: true, chosenIndex: 0, chosenMisconceptionId: null });
+  });
+
   it('records the misconception of the chosen distractor', async () => {
     const quiz = memoryQuizStore(bank());
     const tutor = memoryTutorStore(GRAPH);
