@@ -79,8 +79,13 @@ export function parseAnswerRequest(body: unknown): { ok: true; request: AnswerRe
 export interface AnswerResult {
   conceptId: string;
   correct: boolean;
+  chosenIndex: number;
   correctIndex: number;
   explanation: string;
+  /** Feedback for each option, aligned with the options; [] when the question has none. */
+  optionFeedback: Array<string | null>;
+  /** The misconception the chosen wrong option reflects, if it is tagged with one. */
+  chosenMisconceptionId: string | null;
   sources: QuizSource[];
   masteryBefore: number;
   masteryAfter: number;
@@ -177,8 +182,11 @@ export async function answerQuestion(
     ok: true,
     conceptId: check.conceptId,
     correct: check.correct,
+    chosenIndex: args.chosenIndex,
     correctIndex: check.correctIndex,
     explanation: check.explanation,
+    optionFeedback: check.optionFeedback,
+    chosenMisconceptionId: check.correct ? null : check.chosenMisconceptionId,
     sources: check.sources,
     masteryBefore: Number(masteryBefore.toFixed(4)),
     masteryAfter: Number(masteryAfter.toFixed(4)),

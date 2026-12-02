@@ -9,25 +9,59 @@ Each item has a single owner who writes the code, tests, and commits under their
 
 Final submission is due **Dec 15**. The presentation is **Dec 1/3**.
 
+> **Handover, Nov 28.** Joao finished J1–J4 and handed over (`docs/HANDOVER_JOAO.md`). Everything Joao had not started yet moved to Eshan: the foundations graph, the second-half benchmark items, personas, the experiment runs, Related Work, Experiments, Failure Analysis, the results slides and the video edit. The table below records who did what, and the report's contributions statement must match it.
+
 ## Ownership summary
 
-| Area | Eshan | Joao |
+| Area | Built by | Status |
 |---|---|---|
-| Learner-state engine (`learn/lib/tutor/` core) | ✅ done | — |
-| Model providers (Gemini, GLM, JSON mode) | ✅ done | — |
-| **Hybrid retrieval** (BM25 + dense, RRF) + concept tagging (Python/Modal/Qdrant) | reviews | **owns (J1)** |
-| **Grounding & integrity Critic** (`learn/lib/tutor/critic.ts`) | reviews | **owns (J2)** |
-| Tutor pipeline with ablation/memory flags (`pipeline.ts`) | **owns (E1)** | reviews |
-| `/api/tutor` route + learner-state persistence | **owns (E2)** | — |
-| Mastery-map UI + tutor panel | **owns (E3)** | — |
-| Single-turn eval runner (A0–A3) | **owns (E4)** | reviews |
-| **Trajectory simulator + multi-turn runner + metrics** (M0–M2) | reviews | **owns (J3)** |
-| Analysis plots/tables (Python → vector PDF) | — | **owns (J4)** |
-| Concept graph (`data/concept_graph/{advanced,foundations}.json` → `npm run graph:build` → `dl_course.json`) | `advanced.json` (backprop → transformers) | `foundations.json` (math, optimization, MLP) |
-| Single-turn benchmark items | lectures in the first half | lectures in the second half |
-| Trajectory personas | review | author |
-| Paper | Intro, Method, Conclusion | Related Work, Experiments, Failure Analysis |
-| Slides / video | system and demo slides; records the demo | results slides; edits the video |
+| Learner-state engine (`learn/lib/tutor/` core) | Eshan | ✅ |
+| Model providers (Gemini, GLM, JSON mode) | Eshan | ✅ |
+| **Hybrid retrieval** (BM25 + dense, RRF) + concept tagging (J1) | Joao | ✅ PR #6; tagging not yet run on production |
+| **Grounding & integrity Critic** (J2) | Joao | ✅ PR #7; switched on in PR #10 (Eshan). Over-abstains when replies lack citations (see Status) |
+| Tutor pipeline with ablation/memory flags (E1) | Eshan | ✅ |
+| `/api/tutor` route + learner-state persistence (E2) | Eshan | ✅ |
+| Mastery-map UI + tutor panel (E3) | Eshan | ✅ |
+| Single-turn eval runner A0–A3 (E4) | Eshan | ✅ |
+| **Trajectory simulator + multi-turn runner + metrics** M0–M2 (J3) | Joao | ✅ PR #8 |
+| Analysis plots/tables (J4) | Joao | ✅ PR #9 |
+| Concept-graph editor, AI-drafted graphs, question bank, student quizzes, Content tab | Eshan | ✅ PRs #12–#14 (product features, not part of the evaluation) |
+| Concept graph: `advanced.json` | Eshan | ✅ 16 concepts, keywords, 11 misconceptions |
+| Concept graph: `foundations.json` | Eshan (was Joao) | ⏳ stub: 15 names and edges, no keywords or misconceptions |
+| Single-turn benchmark items | Eshan (both halves) | ⏳ 10 draft items, no gold sources; target about 50 |
+| Trajectory personas | Joao wrote p01–p02; Eshan the rest | ⏳ 2 of a target of 12–16 |
+| Experiment runs | Eshan | 🟡 pilot done Nov 28 (`results/`); full runs pending |
+| Paper | Eshan (all sections after the handover) | 🟡 drafts with pilot findings; final numbers pending |
+| Slides / video | Eshan | 🟡 presentation deck in `docs/presentation/`; video pending |
+
+## Status and remaining work (Dec 1)
+
+**Pilot findings (Nov 28, `results/`):**
+- Retrieval drives correctness: A0 0.29 → A1 0.93 on 7 in-scope items.
+- **The Critic over-abstains:** A3 abstained on 6 of the 7 in-scope items, because the generator often omits `[n]` citations and the Critic only checks a claim against the excerpts it cites. This affects the live tutor too.
+- **The policy loops on misconceptions:** no memory condition remediates the planted gap, because policy Rule 1 (refute an active misconception) fires every turn while the scripted student keeps restating it.
+
+**Before Dec 15, in order:**
+1. **Fix citation compliance:** make the generator prompt require `[n]` on every factual sentence (`learn/lib/tutor/prompts.ts`), then re-run A3. If it's still patchy, decide whether the Critic should check uncited claims against all excerpts.
+2. **Fix the 6 important findings from the Dec 1 review of PRs #12–#14.** The review found nothing critical, and the RLS, role checks and webhook-secret handling were all verified correct.
+   - `publish_concept_graph` publishes the spec it re-reads, not the one the service validated. Pass `updated_at` through and `SELECT … FOR UPDATE` (`07_GRAPH_AUTHORING.sql`, `graph-authoring/service.ts`).
+   - `reconcileState` keeps misconceptions that were deleted from the graph, which pins the concept as "misconception" (`learner-state.ts`).
+   - A retried quiz answer can apply BKT twice: the duplicate check runs before the attempt insert, and there is no unique index (`quiz/service.ts`).
+   - `newlyReady` reports a concept that just *lost* mastery (`quiz/progress.ts`).
+   - One malformed LLM field (`pages`, `source_refs` given as a scalar) fails the whole AI draft or quiz job (`modal/lib/graph_drafting.py`, `quiz_generation.py`).
+   - Minor (13), e.g. jobs killed at the 900 s timeout stay `generating`/`running` and the UI polls forever.
+3. **Decide on the policy loop:** either fix it (after N refutations of the same misconception, search its prerequisites) or report it as a negative result. Then re-run the trajectories.
+4. **Data:**
+   - foundations keywords and misconceptions; then `npm run graph:build` and re-seed;
+   - about 50 benchmark items with checked `gold_sources`;
+   - 12–16 personas.
+5. **Full experiments:**
+   - concept tagging and Recall@5 (dense vs. hybrid);
+   - A0–A3 on the full benchmark;
+   - M0–M2 with the scripted student (seed 1) and the LLM student (seeds 1–3);
+   - then `python analysis/make_all.py`.
+6. **Paper:** replace every `\todo{}` with numbers from `analysis/make_tables.py`. Then the video (2 minutes or less).
+7. **Housekeeping:** rotate the Qdrant API key created during the handover.
 
 ## Git workflow (both)
 

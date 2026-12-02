@@ -36,6 +36,11 @@ export interface QuizStore {
   insertAttempt(attempt: NewQuizAttempt): Promise<void>;
 }
 
+/** option_feedback from check_quiz_answer (migration 10); absent before it, which reads as []. */
+function toFeedbackList(value: unknown): Array<string | null> {
+  return Array.isArray(value) ? value.map((entry) => (typeof entry === 'string' && entry.trim() ? entry.trim() : null)) : [];
+}
+
 function toSources(value: unknown): QuizSource[] {
   return Array.isArray(value) ? value.filter((s): s is QuizSource => Boolean(s) && typeof s === 'object') : [];
 }
@@ -85,6 +90,7 @@ export function createSupabaseQuizStore(client: SupabaseClient): QuizStore {
         sources: toSources(row.sources),
         chosenMisconceptionId: row.chosen_misconception_id ?? null,
         testedMisconceptionIds: Array.isArray(row.tested_misconception_ids) ? row.tested_misconception_ids.map(String) : [],
+        optionFeedback: toFeedbackList(row.option_feedback),
       };
     },
 

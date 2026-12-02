@@ -1,12 +1,20 @@
 import { DEFAULT_ASK_AI_MODEL, normalizeAskAiModel, type AskAiModel } from '@/lib/ask-ai/models';
 import { ConceptGraph } from '@/lib/tutor/concept-graph';
-import { createInitialState, deriveStatus, reconcileState } from '@/lib/tutor/learner-state';
+import { activeMisconceptionIds, createInitialState, deriveStatus, reconcileState } from '@/lib/tutor/learner-state';
 import type { ConceptGraphSpec, ConceptStatus, LearnerState } from '@/lib/tutor/types';
 
 /** Request/response helpers for /api/tutor/[classId], kept out of the route so they are testable. */
 export const MAX_MESSAGE_CHARS = 4000;
 
-export type MasteryView = Record<string, { mastery: number; status: ConceptStatus }>;
+export type MasteryView = Record<
+  string,
+  {
+    mastery: number;
+    status: ConceptStatus;
+    /** Misconceptions currently believed active (present only when there are any). */
+    misconceptions?: string[];
+  }
+>;
 
 export type ParsedTutorRequest =
   | { ok: true; message: string; model: AskAiModel }
@@ -33,7 +41,11 @@ export function masteryView(spec: ConceptGraphSpec, state: LearnerState | null):
   return Object.fromEntries(
     graph.conceptIds.map((id) => {
       const concept = aligned.concepts[id];
-      return [id, { mastery: Number(concept.mastery.toFixed(4)), status: deriveStatus(concept) }];
+      const active = activeMisconceptionIds(concept);
+      return [
+        id,
+        { mastery: Number(concept.mastery.toFixed(4)), status: deriveStatus(concept), ...(active.length > 0 ? { misconceptions: active } : {}) },
+      ];
     })
   );
 }

@@ -11,6 +11,7 @@ const base: QuizCheck = {
   sources: [],
   chosenMisconceptionId: null,
   testedMisconceptionIds: [],
+  optionFeedback: [],
 };
 
 describe('gradeToObservations', () => {

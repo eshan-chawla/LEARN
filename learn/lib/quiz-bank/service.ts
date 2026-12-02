@@ -1,6 +1,7 @@
 import { AuthoringTriggerError, type AuthoringTrigger } from '@/lib/graph-authoring/modal-authoring';
 import type { ConceptGraphSpec } from '@/lib/tutor/types';
 import type { QuizGenerationJob, QuizItemContent, QuizItemRow, QuizItemStatus } from '@/lib/quiz-bank/types';
+import { buildOptionFeedbackPrompt, mergeOptionFeedback, needsOptionFeedback, parseOptionFeedback } from '@/lib/quiz-bank/option-feedback';
 import { isQuizItemStatus, validateQuizItemContent } from '@/lib/quiz-bank/validate';
 
 /**
@@ -153,4 +154,32 @@ export async function startGeneration(
     throw error;
   }
   return { ok: true, job };
+}
+
+/**
+ * POST …/quiz-items/[itemId]/explain: writes the missing per-option feedback for one question with
+ * the model (`complete` returns the raw JSON reply). Feedback the instructor already wrote is kept;
+ * the question's status doesn't change.
+ */
+export async function explainItem(
+  store: QuizBankStore,
+  complete: (prompt: string) => Promise<string>,
+  args: { classId: string; itemId: string }
+): Promise<BankResult<{ item: QuizItemRow }>> {
+  const [spec, current] = await Promise.all([store.loadActiveSpec(args.classId), store.getItem(args.classId, args.itemId)]);
+  if (!current) return { ok: false, status: 404, error: 'Question not found.' };
+  if (!needsOptionFeedback(current)) return { ok: true, item: current };
+  const concept = spec?.concepts.find((c) => c.id === current.conceptId) ?? null;
+
+  let raw: string;
+  try {
+    raw = await complete(buildOptionFeedbackPrompt(current, concept, spec?.course ?? ''));
+  } catch (error) {
+    return { ok: false, status: 502, error: `The AI service failed: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  const generated = parseOptionFeedback(raw, current.options.length);
+  if (!generated) return { ok: false, status: 502, error: 'The AI reply could not be used. Please try again.' };
+
+  const item = await store.updateItem(args.classId, args.itemId, { options: mergeOptionFeedback(current.options, generated) });
+  return item ? { ok: true, item } : { ok: false, status: 404, error: 'Question not found.' };
 }

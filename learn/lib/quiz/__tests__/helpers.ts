@@ -33,6 +33,7 @@ export interface BankItem extends QuizItemPublic {
   correctIndex: number;
   misconceptionIds: Array<string | null>;
   explanation?: string;
+  feedback?: Array<string | null>;
 }
 
 /** In-memory QuizStore that grades like check_quiz_answer(). */
@@ -61,6 +62,7 @@ export function memoryQuizStore(bank: BankItem[], attempts: Array<NewQuizAttempt
         sources: [{ file_name: 'lecture6.pdf', page: 25 }],
         chosenMisconceptionId: item.misconceptionIds[chosenIndex] ?? null,
         testedMisconceptionIds: [...new Set(item.misconceptionIds.filter((m): m is string => Boolean(m)))],
+        optionFeedback: item.feedback ?? [],
       };
     },
     async insertAttempt(attempt) {

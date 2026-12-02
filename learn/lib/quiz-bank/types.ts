@@ -6,6 +6,8 @@ export type QuizItemStatus = 'pending' | 'approved' | 'rejected';
 export interface QuizOption {
   text: string;
   misconceptionId: string | null;
+  /** Shown after answering: why this option is wrong (or right). Null = not written yet. */
+  feedback: string | null;
 }
 
 export interface QuizItemRow {

@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { needsOptionFeedback } from '@/lib/quiz-bank/option-feedback';
 import type { QuizGenerationJob, QuizItemRow, QuizItemStatus, QuizOption } from '@/lib/quiz-bank/types';
 import type { QuizSource } from '@/lib/quiz/grade';
 import type { ConceptGraphSpec } from '@/lib/tutor/types';
@@ -53,6 +54,8 @@ export function QuestionBank({ classId, spec, getAccessToken }: QuestionBankProp
   const [conceptFilter, setConceptFilter] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<QuizItemStatus | 'all'>('pending');
   const [editing, setEditing] = useState<QuizItemRow | 'new' | null>(null);
+  const [explaining, setExplaining] = useState<{ done: number; total: number } | null>(null);
+  const stopExplaining = useRef(false);
 
   const api = useCallback(
     async <T,>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path = '', body?: unknown): Promise<T> => {
@@ -111,6 +114,40 @@ export function QuestionBank({ classId, spec, getAccessToken }: QuestionBankProp
       (conceptFilter === null ? true : item.conceptId === conceptFilter) && (statusFilter === 'all' || item.status === statusFilter)
   );
   const visiblePending = visible.filter((item) => item.status === 'pending');
+  /** Questions students can (or soon will) see whose wrong options lack an explanation. */
+  const missingFeedback = items.filter((item) => item.status !== 'rejected' && needsOptionFeedback(item));
+
+  const replaceItem = (updated: QuizItemRow) => setItems((current) => current.map((i) => (i.id === updated.id ? updated : i)));
+
+  /** One AI call per question, in sequence, so each finishes well inside the route's time limit. */
+  async function explain(targets: QuizItemRow[]) {
+    if (targets.length === 0 || explaining) return;
+    stopExplaining.current = false;
+    setError(null);
+    setNotice(null);
+    setExplaining({ done: 0, total: targets.length });
+    const failures: string[] = [];
+    let done = 0;
+    for (const target of targets) {
+      if (stopExplaining.current) break;
+      try {
+        const { item } = await api<{ item: QuizItemRow }>('POST', `/${target.id}/explain`);
+        replaceItem(item);
+      } catch (err) {
+        failures.push(err instanceof Error ? err.message : String(err));
+      }
+      done += 1;
+      setExplaining({ done, total: targets.length });
+    }
+    setExplaining(null);
+    const written = done - failures.length;
+    if (failures.length > 0) {
+      setError(`Explanations failed for ${failures.length} question${failures.length === 1 ? '' : 's'}: ${failures[0]}`);
+    }
+    if (written > 0) {
+      setNotice(`Added explanations to ${written} question${written === 1 ? '' : 's'}. Review them on each card, and edit any you want to change.`);
+    }
+  }
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -217,6 +254,28 @@ export function QuestionBank({ classId, spec, getAccessToken }: QuestionBankProp
             >
               Write a question
             </button>
+            {explaining ? (
+              <button
+                type="button"
+                onClick={() => (stopExplaining.current = true)}
+                className="rounded-lg border border-violet-300 bg-violet-50 px-3 py-1.5 text-sm text-violet-900"
+                aria-live="polite"
+              >
+                Writing explanations {explaining.done}/{explaining.total}… Stop
+              </button>
+            ) : (
+              missingFeedback.length > 0 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void explain(missingFeedback)}
+                  title="Writes, for each wrong option, why a student might pick it and why it is wrong"
+                  className="rounded-lg border border-violet-300 bg-white px-3 py-1.5 text-sm text-violet-900 disabled:opacity-40"
+                >
+                  Add wrong-answer explanations ({missingFeedback.length})
+                </button>
+              )
+            )}
             <div className="ml-auto flex items-center gap-1" role="group" aria-label="Filter by status">
               {STATUS_FILTERS.map((status) => (
                 <button
@@ -271,7 +330,8 @@ export function QuestionBank({ classId, spec, getAccessToken }: QuestionBankProp
                     item={item}
                     conceptName={names.get(item.conceptId) ?? `${item.conceptId} (not in the published graph)`}
                     misconceptions={new Map(spec.concepts.flatMap((c) => (c.misconceptions ?? []).map((m) => [m.id, m.description] as const)))}
-                    busy={busy}
+                    busy={busy || Boolean(explaining)}
+                    onExplain={needsOptionFeedback(item) ? () => void explain([item]) : undefined}
                     onStatus={(status) => void setStatus([item.id], status)}
                     onEdit={() => setEditing(item)}
                     onDelete={() => remove(item.id)}
@@ -328,12 +388,14 @@ interface QuizItemCardProps {
   conceptName: string;
   misconceptions: Map<string, string>;
   busy: boolean;
+  /** Present when some wrong option has no explanation yet. */
+  onExplain?: () => void;
   onStatus: (status: QuizItemStatus) => void;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-function QuizItemCard({ item, conceptName, misconceptions, busy, onStatus, onEdit, onDelete }: QuizItemCardProps) {
+function QuizItemCard({ item, conceptName, misconceptions, busy, onExplain, onStatus, onEdit, onDelete }: QuizItemCardProps) {
   return (
     <article className="rounded-2xl border border-stone-200 bg-white p-4 text-sm">
       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -356,6 +418,11 @@ function QuizItemCard({ item, conceptName, misconceptions, busy, onStatus, onEdi
                 Misconception {option.misconceptionId}
               </span>
             )}
+            {option.feedback ? (
+              <span className="basis-full pl-5 text-xs text-stone-600">{option.feedback}</span>
+            ) : (
+              index !== item.correctIndex && <span className="basis-full pl-5 text-xs italic text-amber-700">No explanation for this answer yet</span>
+            )}
           </li>
         ))}
       </ol>
@@ -370,6 +437,11 @@ function QuizItemCard({ item, conceptName, misconceptions, busy, onStatus, onEdi
         {item.status !== 'rejected' && (
           <button type="button" disabled={busy} onClick={() => onStatus('rejected')} className="rounded-lg border border-stone-300 px-3 py-1 text-xs text-slate-800 disabled:opacity-40">
             Reject
+          </button>
+        )}
+        {onExplain && (
+          <button type="button" disabled={busy} onClick={onExplain} className="rounded-lg px-3 py-1 text-xs text-violet-800 hover:bg-violet-50 disabled:opacity-40">
+            Write explanations with AI
           </button>
         )}
         <button type="button" disabled={busy} onClick={onEdit} className="rounded-lg px-3 py-1 text-xs text-sky-700 hover:bg-sky-50 disabled:opacity-40">
@@ -391,7 +463,8 @@ interface QuizItemFormProps {
   onCancel: () => void;
 }
 
-const blankOptions = (): QuizOption[] => Array.from({ length: 4 }, () => ({ text: '', misconceptionId: null }));
+const blankOption = (): QuizOption => ({ text: '', misconceptionId: null, feedback: null });
+const blankOptions = (): QuizOption[] => Array.from({ length: 4 }, blankOption);
 
 function QuizItemForm({ spec, initial, defaultConceptId, onSave, onCancel }: QuizItemFormProps) {
   const [conceptId, setConceptId] = useState(initial?.conceptId ?? defaultConceptId);
@@ -500,10 +573,23 @@ function QuizItemForm({ spec, initial, defaultConceptId, onSave, onCancel }: Qui
                 ×
               </button>
             )}
+            <textarea
+              value={option.feedback ?? ''}
+              onChange={(event) => updateOption(index, { feedback: event.target.value || null })}
+              rows={1}
+              maxLength={600}
+              aria-label={`Explanation for option ${index + 1}`}
+              placeholder={
+                correctIndex === index
+                  ? 'Why this answer is right (optional)'
+                  : 'Shown to students who pick this: why it is tempting, and why it is wrong'
+              }
+              className={`${inputClass} basis-full pl-2.5 text-xs`}
+            />
           </div>
         ))}
         {options.length < 6 && (
-          <button type="button" onClick={() => setOptions((current) => [...current, { text: '', misconceptionId: null }])} className="text-xs text-sky-700 hover:underline">
+          <button type="button" onClick={() => setOptions((current) => [...current, blankOption()])} className="text-xs text-sky-700 hover:underline">
             + Add option
           </button>
         )}
@@ -512,7 +598,7 @@ function QuizItemForm({ spec, initial, defaultConceptId, onSave, onCancel }: Qui
         )}
       </fieldset>
       <label className="block">
-        <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500">Explanation (shown after answering)</span>
+        <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500">Explanation of the answer (shown after answering)</span>
         <textarea value={explanation} onChange={(event) => setExplanation(event.target.value)} rows={2} maxLength={2000} className={inputClass} />
       </label>
       <div className="flex gap-2">

@@ -1,16 +1,22 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { buildAnswerFeedback } from '@/lib/quiz/feedback';
 import type { QuizSource } from '@/lib/quiz/grade';
 import type { QuizItemPublic } from '@/lib/quiz/select';
 import type { MasteryView } from '@/lib/tutor/api';
+import { quizDiscussionPrompt } from '@/lib/tutor/discuss';
 import type { ConceptGraphSpec } from '@/lib/tutor/types';
 
 export interface QuizAnswerPayload {
   conceptId: string;
   correct: boolean;
+  chosenIndex: number;
   correctIndex: number;
   explanation: string;
+  /** Per-option feedback aligned with the options ([] for questions without it, or before migration 10). */
+  optionFeedback?: Array<string | null>;
+  chosenMisconceptionId?: string | null;
   sources: QuizSource[];
   masteryBefore: number;
   masteryAfter: number;
@@ -30,6 +36,8 @@ interface QuizPanelProps {
   onAnswered: (payload: QuizAnswerPayload) => void;
   /** Ends the quiz; askAbout pre-fills a tutor question about that concept. */
   onClose: (askAbout?: string) => void;
+  /** Opens the tutor chat with this message drafted; the quiz stays where it is. */
+  onDiscuss: (prompt: string) => void;
 }
 
 type Phase = 'loading' | 'question' | 'feedback' | 'summary' | 'empty';
@@ -46,10 +54,14 @@ function sourceLabel(source: QuizSource) {
 }
 
 /** A multiple-choice quiz session: question → feedback with explanation and slides → summary. */
-export function QuizPanel({ classId, spec, getAccessToken, focusConceptId, length, onAnswered, onClose }: QuizPanelProps) {
+export function QuizPanel({ classId, spec, getAccessToken, focusConceptId, length, onAnswered, onClose, onDiscuss }: QuizPanelProps) {
   const sessionId = useMemo(newSessionId, []);
   const names = useMemo(() => new Map(spec.concepts.map((c) => [c.id, c.name])), [spec]);
   const name = useCallback((id: string) => names.get(id) ?? id, [names]);
+  const misconceptions = useMemo(
+    () => new Map(spec.concepts.flatMap((c) => (c.misconceptions ?? []).map((m) => [m.id, m.description] as const))),
+    [spec]
+  );
   const [phase, setPhase] = useState<Phase>('loading');
   const [item, setItem] = useState<QuizItemPublic | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -118,10 +130,11 @@ export function QuizPanel({ classId, spec, getAccessToken, focusConceptId, lengt
         method: 'POST',
         body: { itemId: item.id, chosenIndex: chosen, sessionId },
       });
-      setFeedback(payload);
-      setAnswers((current) => [...current, payload]);
+      const answer = { ...payload, chosenIndex: typeof payload.chosenIndex === 'number' ? payload.chosenIndex : chosen };
+      setFeedback(answer);
+      setAnswers((current) => [...current, answer]);
       setPhase('feedback');
-      onAnswered(payload);
+      onAnswered(answer);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -153,13 +166,25 @@ export function QuizPanel({ classId, spec, getAccessToken, focusConceptId, lengt
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-700">{title}</p>
           {phase !== 'summary' && phase !== 'empty' && (
-            <p className="mt-0.5 text-xs text-stone-500">
-              Question {Math.min(answers.length + (phase === 'feedback' ? 0 : 1), length)} of {length}
-            </p>
+            <div className="mt-1 flex items-center gap-2">
+              <span className="text-xs text-stone-500">
+                Question {Math.min(answers.length + (phase === 'feedback' ? 0 : 1), length)} of {length}
+              </span>
+              <span className="flex gap-1" aria-hidden>
+                {Array.from({ length }, (_, i) => (
+                  <span
+                    key={i}
+                    className={`h-1.5 w-5 rounded-full ${
+                      i < answers.length ? (answers[i].correct ? 'bg-emerald-500' : 'bg-rose-400') : 'bg-stone-200'
+                    }`}
+                  />
+                ))}
+              </span>
+            </div>
           )}
         </div>
         <button type="button" onClick={() => onClose()} className="text-xs text-stone-600 underline hover:text-slate-900">
-          {phase === 'summary' || phase === 'empty' ? 'Back to tutor' : 'End quiz'}
+          {phase === 'summary' || phase === 'empty' ? 'Close quiz' : 'End quiz'}
         </button>
       </div>
 
@@ -211,24 +236,26 @@ export function QuizPanel({ classId, spec, getAccessToken, focusConceptId, lengt
             })}
           </fieldset>
 
-          {phase === 'feedback' && feedback && (
-            <div
-              className={`mt-4 rounded-xl px-4 py-3 text-sm ring-1 ${
-                feedback.correct ? 'bg-emerald-50 text-emerald-900 ring-emerald-200' : 'bg-rose-50 text-rose-900 ring-rose-200'
-              }`}
-              role="status"
-            >
-              <p className="font-semibold">{feedback.correct ? 'Correct.' : 'Not quite.'}</p>
-              {feedback.explanation && <p className="mt-1">{feedback.explanation}</p>}
-              {feedback.sources.length > 0 && (
-                <p className="mt-2 text-xs opacity-80">See: {feedback.sources.map(sourceLabel).join(' · ')}</p>
-              )}
-              <p className="mt-2 text-xs opacity-80">
-                {name(feedback.conceptId)}: mastery {feedback.masteryBefore.toFixed(2)} → {feedback.masteryAfter.toFixed(2)}
-                {feedback.newlyMastered.length > 0 && ` · mastered ${feedback.newlyMastered.map(name).join(', ')}`}
-                {feedback.newlyReady.length > 0 && ` · now ready: ${feedback.newlyReady.map(name).join(', ')}`}
-              </p>
-            </div>
+          {phase === 'feedback' && feedback && item && (
+            <AnswerFeedbackCard
+              feedback={feedback}
+              options={item.options}
+              conceptName={name(feedback.conceptId)}
+              misconceptionDescription={feedback.chosenMisconceptionId ? misconceptions.get(feedback.chosenMisconceptionId) ?? null : null}
+              names={name}
+              onDiscuss={(misconceptionDescription) =>
+                onDiscuss(
+                  quizDiscussionPrompt({
+                    conceptName: name(feedback.conceptId),
+                    stem: item.stem,
+                    chosenText: item.options[feedback.chosenIndex] ?? '',
+                    correctText: item.options[feedback.correctIndex] ?? '',
+                    correct: feedback.correct,
+                    misconceptionDescription,
+                  })
+                )
+              }
+            />
           )}
 
           {error && <p className="mt-3 text-sm text-rose-700">{error}</p>}
@@ -291,7 +318,7 @@ export function QuizPanel({ classId, spec, getAccessToken, focusConceptId, lengt
                 onClick={() => onClose(summary.askAbout!)}
                 className="rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white"
               >
-                Ask the tutor about {name(summary.askAbout)}
+                Work on {name(summary.askAbout)} with the tutor
               </button>
             )}
             <button
@@ -305,5 +332,98 @@ export function QuizPanel({ classId, spec, getAccessToken, focusConceptId, lengt
         </div>
       )}
     </section>
+  );
+}
+
+interface AnswerFeedbackCardProps {
+  feedback: QuizAnswerPayload;
+  options: string[];
+  conceptName: string;
+  misconceptionDescription: string | null;
+  names: (id: string) => string;
+  onDiscuss: (misconceptionDescription: string | null) => void;
+}
+
+/** After an answer: why the choice is wrong (always), why the right answer is right, and a way to discuss it. */
+function AnswerFeedbackCard({ feedback, options, conceptName, misconceptionDescription, names, onDiscuss }: AnswerFeedbackCardProps) {
+  const view = buildAnswerFeedback({
+    correct: feedback.correct,
+    chosenIndex: feedback.chosenIndex,
+    correctIndex: feedback.correctIndex,
+    options,
+    optionFeedback: feedback.optionFeedback ?? [],
+    explanation: feedback.explanation,
+    misconception:
+      feedback.chosenMisconceptionId && misconceptionDescription
+        ? { id: feedback.chosenMisconceptionId, description: misconceptionDescription }
+        : null,
+  });
+  const choiceHasOwnFeedback = Boolean(feedback.optionFeedback?.[feedback.chosenIndex]);
+  const othersWithFeedback = view.review.filter((option) => option.feedback && !option.chosen);
+
+  return (
+    <div
+      className={`mt-4 space-y-3 rounded-xl px-4 py-3 text-sm ring-1 ${
+        feedback.correct ? 'bg-emerald-50 text-emerald-950 ring-emerald-200' : 'bg-rose-50 text-rose-950 ring-rose-200'
+      }`}
+      role="status"
+    >
+      <p className="font-semibold">{view.headline}</p>
+
+      {view.whyChosen && (
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide opacity-75">Why your answer isn’t right</p>
+          <p className="mt-0.5">{view.whyChosen}</p>
+        </div>
+      )}
+      {view.misconception && choiceHasOwnFeedback && (
+        <p className="rounded-lg bg-white/70 px-3 py-2 text-xs ring-1 ring-rose-200">
+          Common misconception: {view.misconception.description}
+        </p>
+      )}
+
+      {(!feedback.correct || view.whyCorrect) && (
+        <div>
+          {!feedback.correct && (
+            <p className="text-xs font-semibold uppercase tracking-wide opacity-75">The correct answer: {view.correctText}</p>
+          )}
+          {view.whyCorrect && <p className={feedback.correct ? '' : 'mt-0.5'}>{view.whyCorrect}</p>}
+        </div>
+      )}
+
+      {feedback.sources.length > 0 && <p className="text-xs opacity-80">See: {feedback.sources.map(sourceLabel).join(' · ')}</p>}
+
+      {othersWithFeedback.length > 0 && (
+        <details className="text-xs">
+          <summary className="cursor-pointer select-none font-medium">Review the other options</summary>
+          <ul className="mt-1.5 space-y-1.5">
+            {othersWithFeedback.map((option) => (
+              <li key={option.index} className="rounded-lg bg-white/70 px-3 py-2 text-slate-800 ring-1 ring-stone-200">
+                <span className="font-medium">{option.correct ? '✓ ' : ''}{option.text}</span>
+                <span className="mt-0.5 block text-stone-600">{option.feedback}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      <p className="text-xs opacity-80">
+        {conceptName}: mastery {Math.round(feedback.masteryBefore * 100)}% → {Math.round(feedback.masteryAfter * 100)}%
+        {feedback.newlyMastered.length > 0 && ` · mastered ${feedback.newlyMastered.map(names).join(', ')}`}
+        {feedback.newlyReady.length > 0 && ` · now ready: ${feedback.newlyReady.map(names).join(', ')}`}
+      </p>
+
+      <button
+        type="button"
+        onClick={() => onDiscuss(view.misconception?.description ?? null)}
+        className={
+          feedback.correct
+            ? 'rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100'
+            : 'rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800'
+        }
+      >
+        {feedback.correct ? 'Go deeper with the tutor' : 'Discuss with tutor'}
+      </button>
+    </div>
   );
 }
