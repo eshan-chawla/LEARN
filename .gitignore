@@ -7,3 +7,6 @@ qdrant/.env
 .DS_Store
 .venv/
 .pytest_cache/
+
+# Slides, presentation decks and planning notes live on the docs/presentation-and-notes branch
+docs/
