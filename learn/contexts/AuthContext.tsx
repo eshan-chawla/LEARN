@@ -14,22 +14,31 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// Supabase re-emits SIGNED_IN / TOKEN_REFRESHED with a freshly built User object for
+// the same account, e.g. every time the browser tab becomes visible again. Pages key
+// their data-loading effects on `user`, so a new reference for an unchanged user makes
+// them refetch and flash their loading state (which unmounted the video player).
+function isSameUser(a: User | null, b: User | null) {
+  if (a === b) return true;
+  if (!a || !b || a.id !== b.id) return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Check active session
-    getCurrentUser().then((user) => {
-      setUser(user);
+    const applyUser = (nextUser: User | null) => {
+      setUser((prevUser) => (isSameUser(prevUser, nextUser) ? prevUser : nextUser));
       setLoading(false);
-    });
+    };
+
+    // Check active session
+    getCurrentUser().then(applyUser);
 
     // Listen for auth changes
-    const subscription = onAuthStateChange((user) => {
-      setUser(user);
-      setLoading(false);
-    });
+    const subscription = onAuthStateChange(applyUser);
 
     return () => {
       subscription.unsubscribe();

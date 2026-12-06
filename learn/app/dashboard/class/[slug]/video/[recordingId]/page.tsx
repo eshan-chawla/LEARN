@@ -106,6 +106,9 @@ export default function VideoViewerPage() {
 
   const recordingId = params?.recordingId as string;
   const slug = params?.slug as string;
+  // Key data-loading effects on the id, not the User object: Supabase hands out a new
+  // User object for the same account on session recovery (e.g. on returning to the tab).
+  const userId = auth.user?.id ?? null;
 
   const [recordingResponse, setRecordingResponse] = useState<RecordingResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -215,13 +218,10 @@ export default function VideoViewerPage() {
     classIdRef.current = recordingResponse?.recording.class_id ?? null;
   }, [recordingResponse?.recording.class_id]);
 
+  // Keep the token used by the keepalive note save (on pagehide) current across token
+  // refreshes. Subscribing directly avoids relying on `auth.user` changing identity.
   useEffect(() => {
     let active = true;
-
-    if (!auth.user) {
-      accessTokenRef.current = null;
-      return;
-    }
 
     void supabase.auth.getSession().then(({ data: { session } }) => {
       if (active) {
@@ -229,10 +229,15 @@ export default function VideoViewerPage() {
       }
     });
 
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      accessTokenRef.current = session?.access_token ?? null;
+    });
+
     return () => {
       active = false;
+      authListener.subscription.unsubscribe();
     };
-  }, [auth.user]);
+  }, []);
 
   const loadRecording = useCallback(async () => {
     if (loadingRef.current) return;
@@ -277,7 +282,7 @@ export default function VideoViewerPage() {
   }, [recordingId]);
 
   const loadNote = useCallback(async (classId: string) => {
-    if (!auth.user) return;
+    if (!userId) return;
 
     try {
       setNotesLoading(true);
@@ -287,7 +292,7 @@ export default function VideoViewerPage() {
         .from('notes')
         .select('id, class_id, user_id, content, updated_at')
         .eq('class_id', classId)
-        .eq('user_id', auth.user.id)
+        .eq('user_id', userId)
         .maybeSingle();
 
       if (error) throw error;
@@ -303,11 +308,11 @@ export default function VideoViewerPage() {
     } finally {
       setNotesLoading(false);
     }
-  }, [auth.user]);
+  }, [userId]);
 
   const persistNote = useCallback(async (content: string, options?: { background?: boolean }) => {
     const classId = classIdRef.current;
-    if (!classId || !auth.user) return true;
+    if (!classId || !userId) return true;
 
     const payload = {
       classId,
@@ -342,7 +347,7 @@ export default function VideoViewerPage() {
         .upsert(
           {
             class_id: classId,
-            user_id: auth.user.id,
+            user_id: userId,
             content,
           },
           {
@@ -363,7 +368,7 @@ export default function VideoViewerPage() {
     } finally {
       setSavingNote(false);
     }
-  }, [auth.user]);
+  }, [userId]);
 
   useEffect(() => {
     if (!auth.loading && !auth.user) {
@@ -372,16 +377,16 @@ export default function VideoViewerPage() {
   }, [auth.loading, auth.user, router]);
 
   useEffect(() => {
-    if (auth.user && recordingId) {
+    if (userId && recordingId) {
       void loadRecording();
     }
-  }, [auth.user, recordingId, loadRecording]);
+  }, [userId, recordingId, loadRecording]);
 
   useEffect(() => {
-    if (auth.user && recordingResponse?.recording.class_id) {
+    if (userId && recordingResponse?.recording.class_id) {
       void loadNote(recordingResponse.recording.class_id);
     }
-  }, [auth.user, recordingResponse?.recording.class_id, loadNote]);
+  }, [userId, recordingResponse?.recording.class_id, loadNote]);
 
   const jumpToTimestamp = useCallback((seconds: number) => {
     const video = videoRef.current;
@@ -522,7 +527,12 @@ export default function VideoViewerPage() {
     };
   }, [backgroundSaveNote]);
 
-  if (auth.loading || loading) {
+  // Only take over the screen while the requested recording isn't loaded yet. Swapping
+  // in the full-page loader for any later refetch unmounts the <video> element, which
+  // restarts playback from 0:00.
+  const hasRequestedRecording = recordingResponse?.recording.id === recordingId;
+
+  if (auth.loading || (loading && !hasRequestedRecording)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[linear-gradient(180deg,rgba(246,243,237,0.94),rgba(240,236,229,0.98))]">
         <div className="text-center">
