@@ -217,13 +217,10 @@ export default function BookViewerPage() {
     classIdRef.current = bookResponse?.book.class_id ?? null;
   }, [bookResponse?.book.class_id]);
 
+  // Keep the token used by the keepalive note save (on pagehide) current across token
+  // refreshes. Subscribing directly avoids relying on `auth.user` changing identity.
   useEffect(() => {
     let active = true;
-
-    if (!auth.user) {
-      accessTokenRef.current = null;
-      return;
-    }
 
     void supabase.auth.getSession().then(({ data: { session } }) => {
       if (active) {
@@ -231,10 +228,15 @@ export default function BookViewerPage() {
       }
     });
 
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      accessTokenRef.current = session?.access_token ?? null;
+    });
+
     return () => {
       active = false;
+      authListener.subscription.unsubscribe();
     };
-  }, [auth.user]);
+  }, []);
 
   const loadSidebar = useCallback(async (classId: string, currentBookId: string) => {
     try {
