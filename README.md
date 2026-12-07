@@ -1,7 +1,8 @@
 # LEARN: Citation-First Adaptive Course Copilot
 
 **Team members:** Eshan Chawla, Joao Lucas Veras  
-**Selected track:** Option 2 — LLMs + AI Agent System (Evaluation-First)
+**Selected track:** Option 2 — LLMs + AI Agent System (Evaluation-First)  
+**Demo video:** [Watch on Google Drive](https://drive.google.com/file/d/1vhIZmPBYQWt_67-nuh40GxHN3uFzJZd3/view?usp=sharing)
 
 ## Abstract
 
