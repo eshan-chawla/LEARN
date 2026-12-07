@@ -37,7 +37,7 @@ Pinned runs, all with tutor `gemini-2.5-flash-lite` and judge `gemini-2.5-flash`
 
 - [ ] **Commit the experiment files to `main`.** As of Dec 7 these are untracked or modified in the main working tree, so a fresh clone cannot reproduce the paper: `results/single_turn/*single_turn_synth*`, `results/trajectories/dec03-*`, `results/quiz_sim/`, `data/benchmark/single_turn_synth.jsonl`, `data/benchmark/trajectories/p03`–`p13`, `learn/eval/generate-synthetic-benchmark.ts`, `learn/eval/run-quiz-sim.ts`, and the Critic fix in `learn/lib/tutor/critic.ts` (with its test, `learn/eval/run-single-turn.ts`, `learn/eval/single-turn-metrics.ts` and `data/benchmark/README.md`).
 - [ ] **Update the main `README.md`.** Its results section still shows the Dec 1 pilot (10 items). Point it at this report and the commands above.
-- [ ] **Add the video link** in `main.tex` (`\videolink`), then rebuild.
+- [x] **Video link** added in `main.tex` (`\videolink`): https://drive.google.com/file/d/1vhIZmPBYQWt_67-nuh40GxHN3uFzJZd3/view
 - [ ] **Model comparison (rubric: ≥3 LLMs including an open-weight one).** Not run. Every tutor run uses Flash-Lite, and the paper says so in its Limitations. Running A2/A3 with `--model gemini-2.5-flash`, `gemini-2.5-pro` and `glm-flash` needs the GLM endpoint variables, which `learn/.env.local` doesn't set.
 - [ ] Optional: re-score A1/A2 faithfulness with the fixed evaluator Critic, so the column in Table I compares across all rows.
 
