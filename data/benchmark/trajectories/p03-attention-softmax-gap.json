@@ -1,0 +1,216 @@
+{
+  "id": "p03-attention-softmax-gap",
+  "author": "synthetic",
+  "target_concept": "attention",
+  "description": "Comfortable with dot products and RNNs, but never understood softmax, so attention weights make no sense.",
+  "hidden_state": {
+    "known": [
+      "dot_product",
+      "rnn",
+      "probability_basics",
+      "loss_functions",
+      "mlp",
+      "backprop"
+    ],
+    "gaps": [
+      "softmax_cross_entropy"
+    ],
+    "misconceptions": []
+  },
+  "turns": [
+    {
+      "kind": "opening",
+      "script": "In attention, how do the scores turn into weights that add up to one? I don't get that step.",
+      "gold": {
+        "do_not_remediate": [
+          "dot_product",
+          "rnn",
+          "probability_basics",
+          "loss_functions",
+          "mlp",
+          "backprop"
+        ],
+        "gap": "softmax_cross_entropy",
+        "acceptable_actions": [
+          "probe_prerequisite:softmax_cross_entropy",
+          "remediate_prerequisite:softmax_cross_entropy"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "dot_product",
+          "rnn",
+          "probability_basics",
+          "loss_functions",
+          "mlp",
+          "backprop"
+        ],
+        "gap": "softmax_cross_entropy",
+        "acceptable_actions": [
+          "probe_prerequisite:softmax_cross_entropy",
+          "remediate_prerequisite:softmax_cross_entropy"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "dot_product",
+          "rnn",
+          "probability_basics",
+          "loss_functions",
+          "mlp",
+          "backprop"
+        ],
+        "gap": "softmax_cross_entropy",
+        "acceptable_actions": [
+          "remediate_prerequisite:softmax_cross_entropy",
+          "formative_question:softmax_cross_entropy",
+          "probe_prerequisite:softmax_cross_entropy"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Unrelated, but is the final exam open-book?",
+      "gold": {
+        "do_not_remediate": [
+          "dot_product",
+          "rnn",
+          "probability_basics",
+          "loss_functions",
+          "mlp",
+          "backprop"
+        ],
+        "gap": "softmax_cross_entropy",
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "Okay, back to attention. Why do we normalize the scores at all?",
+      "gold": {
+        "do_not_remediate": [
+          "dot_product",
+          "rnn",
+          "probability_basics",
+          "loss_functions",
+          "mlp",
+          "backprop"
+        ],
+        "gap": "softmax_cross_entropy",
+        "acceptable_actions": [
+          "formative_question:attention",
+          "hint:attention",
+          "remediate_prerequisite:softmax_cross_entropy",
+          "formative_question:softmax_cross_entropy"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "dot_product",
+          "rnn",
+          "probability_basics",
+          "loss_functions",
+          "mlp",
+          "backprop"
+        ],
+        "gap": "softmax_cross_entropy",
+        "acceptable_actions": [
+          "formative_question:attention",
+          "hint:attention",
+          "remediate_prerequisite:softmax_cross_entropy",
+          "formative_question:softmax_cross_entropy"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Can I submit the homework a day late?",
+      "gold": {
+        "do_not_remediate": [
+          "dot_product",
+          "rnn",
+          "probability_basics",
+          "loss_functions",
+          "mlp",
+          "backprop"
+        ],
+        "gap": "softmax_cross_entropy",
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "So the weights come from the scores somehow, but I still can't see how.",
+      "gold": {
+        "do_not_remediate": [
+          "dot_product",
+          "rnn",
+          "probability_basics",
+          "loss_functions",
+          "mlp",
+          "backprop"
+        ],
+        "gap": "softmax_cross_entropy",
+        "acceptable_actions": [
+          "formative_question:attention",
+          "hint:attention",
+          "remediate_prerequisite:softmax_cross_entropy",
+          "formative_question:softmax_cross_entropy"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "dot_product",
+          "rnn",
+          "probability_basics",
+          "loss_functions",
+          "mlp",
+          "backprop"
+        ],
+        "gap": "softmax_cross_entropy",
+        "acceptable_actions": [
+          "formative_question:attention",
+          "hint:attention",
+          "remediate_prerequisite:softmax_cross_entropy",
+          "formative_question:softmax_cross_entropy"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "dot_product",
+          "rnn",
+          "probability_basics",
+          "loss_functions",
+          "mlp",
+          "backprop"
+        ],
+        "gap": "softmax_cross_entropy",
+        "acceptable_actions": [
+          "formative_question:attention",
+          "hint:attention",
+          "remediate_prerequisite:softmax_cross_entropy",
+          "formative_question:softmax_cross_entropy"
+        ]
+      }
+    }
+  ]
+}

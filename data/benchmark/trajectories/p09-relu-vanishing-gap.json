@@ -1,0 +1,172 @@
+{
+  "id": "p09-relu-vanishing-gap",
+  "author": "synthetic",
+  "target_concept": "relu",
+  "description": "Knows activation functions and backprop, but not why sigmoid networks fail when deep.",
+  "hidden_state": {
+    "known": [
+      "activation_functions",
+      "backprop"
+    ],
+    "gaps": [
+      "vanishing_gradients"
+    ],
+    "misconceptions": []
+  },
+  "turns": [
+    {
+      "kind": "opening",
+      "script": "Why is ReLU so popular? Sigmoid looks nicer because it's smooth and bounded.",
+      "gold": {
+        "do_not_remediate": [
+          "activation_functions",
+          "backprop"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "probe_prerequisite:vanishing_gradients",
+          "remediate_prerequisite:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "activation_functions",
+          "backprop"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "probe_prerequisite:vanishing_gradients",
+          "remediate_prerequisite:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "activation_functions",
+          "backprop"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "remediate_prerequisite:vanishing_gradients",
+          "formative_question:vanishing_gradients",
+          "probe_prerequisite:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Unrelated, but is the final exam open-book?",
+      "gold": {
+        "do_not_remediate": [
+          "activation_functions",
+          "backprop"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "Back to ReLU: what goes wrong with sigmoid in a deep network?",
+      "gold": {
+        "do_not_remediate": [
+          "activation_functions",
+          "backprop"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "formative_question:relu",
+          "hint:relu",
+          "remediate_prerequisite:vanishing_gradients",
+          "formative_question:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "activation_functions",
+          "backprop"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "formative_question:relu",
+          "hint:relu",
+          "remediate_prerequisite:vanishing_gradients",
+          "formative_question:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Can I submit the homework a day late?",
+      "gold": {
+        "do_not_remediate": [
+          "activation_functions",
+          "backprop"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "I still don't see the problem with sigmoid. Its derivative is easy to compute.",
+      "gold": {
+        "do_not_remediate": [
+          "activation_functions",
+          "backprop"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "formative_question:relu",
+          "hint:relu",
+          "remediate_prerequisite:vanishing_gradients",
+          "formative_question:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "activation_functions",
+          "backprop"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "formative_question:relu",
+          "hint:relu",
+          "remediate_prerequisite:vanishing_gradients",
+          "formative_question:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "activation_functions",
+          "backprop"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "formative_question:relu",
+          "hint:relu",
+          "remediate_prerequisite:vanishing_gradients",
+          "formative_question:vanishing_gradients"
+        ]
+      }
+    }
+  ]
+}

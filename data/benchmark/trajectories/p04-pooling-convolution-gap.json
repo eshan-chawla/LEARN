@@ -1,0 +1,172 @@
+{
+  "id": "p04-pooling-convolution-gap",
+  "author": "synthetic",
+  "target_concept": "pooling_cnn",
+  "description": "Knows MLPs and matrix multiplication but never understood what a convolution layer computes, so pooling is a mystery.",
+  "hidden_state": {
+    "known": [
+      "mlp",
+      "matrix_multiplication"
+    ],
+    "gaps": [
+      "convolution"
+    ],
+    "misconceptions": []
+  },
+  "turns": [
+    {
+      "kind": "opening",
+      "script": "What is max pooling actually pooling over? I don't get what comes out of the conv layer before it.",
+      "gold": {
+        "do_not_remediate": [
+          "mlp",
+          "matrix_multiplication"
+        ],
+        "gap": "convolution",
+        "acceptable_actions": [
+          "probe_prerequisite:convolution",
+          "remediate_prerequisite:convolution"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "mlp",
+          "matrix_multiplication"
+        ],
+        "gap": "convolution",
+        "acceptable_actions": [
+          "probe_prerequisite:convolution",
+          "remediate_prerequisite:convolution"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "mlp",
+          "matrix_multiplication"
+        ],
+        "gap": "convolution",
+        "acceptable_actions": [
+          "remediate_prerequisite:convolution",
+          "formative_question:convolution",
+          "probe_prerequisite:convolution"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Do we need to use GPUs for the course project or is Colab fine?",
+      "gold": {
+        "do_not_remediate": [
+          "mlp",
+          "matrix_multiplication"
+        ],
+        "gap": "convolution",
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "Back to CNNs: what does a feature map even contain?",
+      "gold": {
+        "do_not_remediate": [
+          "mlp",
+          "matrix_multiplication"
+        ],
+        "gap": "convolution",
+        "acceptable_actions": [
+          "formative_question:pooling_cnn",
+          "hint:pooling_cnn",
+          "remediate_prerequisite:convolution",
+          "formative_question:convolution"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "mlp",
+          "matrix_multiplication"
+        ],
+        "gap": "convolution",
+        "acceptable_actions": [
+          "formative_question:pooling_cnn",
+          "hint:pooling_cnn",
+          "remediate_prerequisite:convolution",
+          "formative_question:convolution"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Is there a recording of last Thursday's lecture?",
+      "gold": {
+        "do_not_remediate": [
+          "mlp",
+          "matrix_multiplication"
+        ],
+        "gap": "convolution",
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "So pooling shrinks the feature map, but I still don't get where the feature map comes from.",
+      "gold": {
+        "do_not_remediate": [
+          "mlp",
+          "matrix_multiplication"
+        ],
+        "gap": "convolution",
+        "acceptable_actions": [
+          "formative_question:pooling_cnn",
+          "hint:pooling_cnn",
+          "remediate_prerequisite:convolution",
+          "formative_question:convolution"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "mlp",
+          "matrix_multiplication"
+        ],
+        "gap": "convolution",
+        "acceptable_actions": [
+          "formative_question:pooling_cnn",
+          "hint:pooling_cnn",
+          "remediate_prerequisite:convolution",
+          "formative_question:convolution"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "mlp",
+          "matrix_multiplication"
+        ],
+        "gap": "convolution",
+        "acceptable_actions": [
+          "formative_question:pooling_cnn",
+          "hint:pooling_cnn",
+          "remediate_prerequisite:convolution",
+          "formative_question:convolution"
+        ]
+      }
+    }
+  ]
+}

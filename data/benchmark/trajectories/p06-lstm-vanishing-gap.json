@@ -1,0 +1,194 @@
+{
+  "id": "p06-lstm-vanishing-gap",
+  "author": "synthetic",
+  "target_concept": "lstm",
+  "description": "Understands RNNs and backprop but not the vanishing gradient problem, so LSTMs look like needless complexity.",
+  "hidden_state": {
+    "known": [
+      "rnn",
+      "mlp",
+      "backprop",
+      "activation_functions"
+    ],
+    "gaps": [
+      "vanishing_gradients"
+    ],
+    "misconceptions": []
+  },
+  "turns": [
+    {
+      "kind": "opening",
+      "script": "Why did people invent LSTMs? A plain RNN already has a hidden state that remembers things.",
+      "gold": {
+        "do_not_remediate": [
+          "rnn",
+          "mlp",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "probe_prerequisite:vanishing_gradients",
+          "remediate_prerequisite:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "rnn",
+          "mlp",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "probe_prerequisite:vanishing_gradients",
+          "remediate_prerequisite:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "rnn",
+          "mlp",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "remediate_prerequisite:vanishing_gradients",
+          "formative_question:vanishing_gradients",
+          "probe_prerequisite:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Can I submit the homework a day late?",
+      "gold": {
+        "do_not_remediate": [
+          "rnn",
+          "mlp",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "Back to LSTMs: what problem with long sequences is the cell state solving?",
+      "gold": {
+        "do_not_remediate": [
+          "rnn",
+          "mlp",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "formative_question:lstm",
+          "hint:lstm",
+          "remediate_prerequisite:vanishing_gradients",
+          "formative_question:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "rnn",
+          "mlp",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "formative_question:lstm",
+          "hint:lstm",
+          "remediate_prerequisite:vanishing_gradients",
+          "formative_question:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Unrelated, but is the final exam open-book?",
+      "gold": {
+        "do_not_remediate": [
+          "rnn",
+          "mlp",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "I still don't see why a plain RNN can't learn long-range dependencies with enough training.",
+      "gold": {
+        "do_not_remediate": [
+          "rnn",
+          "mlp",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "formative_question:lstm",
+          "hint:lstm",
+          "remediate_prerequisite:vanishing_gradients",
+          "formative_question:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "rnn",
+          "mlp",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "formative_question:lstm",
+          "hint:lstm",
+          "remediate_prerequisite:vanishing_gradients",
+          "formative_question:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "rnn",
+          "mlp",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "vanishing_gradients",
+        "acceptable_actions": [
+          "formative_question:lstm",
+          "hint:lstm",
+          "remediate_prerequisite:vanishing_gradients",
+          "formative_question:vanishing_gradients"
+        ]
+      }
+    }
+  ]
+}

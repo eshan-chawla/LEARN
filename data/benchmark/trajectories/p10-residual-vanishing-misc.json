@@ -1,0 +1,245 @@
+{
+  "id": "p10-residual-vanishing-misc",
+  "author": "synthetic",
+  "target_concept": "residual_connections",
+  "description": "Missing the vanishing gradient problem, and believes residual connections help only by adding parameters.",
+  "hidden_state": {
+    "known": [
+      "backprop",
+      "activation_functions",
+      "computational_graph",
+      "gradient_descent",
+      "matrix_multiplication",
+      "mlp"
+    ],
+    "gaps": [
+      "vanishing_gradients"
+    ],
+    "misconceptions": [
+      "residual_connections.M1"
+    ]
+  },
+  "turns": [
+    {
+      "kind": "opening",
+      "script": "Why do ResNets use skip connections? Are they just a way to add more parameters to the network?",
+      "gold": {
+        "do_not_remediate": [
+          "backprop",
+          "activation_functions",
+          "computational_graph",
+          "gradient_descent",
+          "matrix_multiplication",
+          "mlp"
+        ],
+        "gap": "vanishing_gradients",
+        "active_misconceptions": [
+          "residual_connections.M1"
+        ],
+        "acceptable_actions": [
+          "probe_prerequisite:vanishing_gradients",
+          "remediate_prerequisite:vanishing_gradients",
+          "remediate_misconception:residual_connections.M1"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "backprop",
+          "activation_functions",
+          "computational_graph",
+          "gradient_descent",
+          "matrix_multiplication",
+          "mlp"
+        ],
+        "gap": "vanishing_gradients",
+        "active_misconceptions": [
+          "residual_connections.M1"
+        ],
+        "acceptable_actions": [
+          "probe_prerequisite:vanishing_gradients",
+          "remediate_prerequisite:vanishing_gradients",
+          "remediate_misconception:residual_connections.M1"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "backprop",
+          "activation_functions",
+          "computational_graph",
+          "gradient_descent",
+          "matrix_multiplication",
+          "mlp"
+        ],
+        "gap": "vanishing_gradients",
+        "active_misconceptions": [
+          "residual_connections.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:residual_connections.M1",
+          "formative_question:residual_connections",
+          "hint:residual_connections",
+          "remediate_prerequisite:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "Okay, so skip connections work because the block has more weights to learn, right?",
+      "gold": {
+        "do_not_remediate": [
+          "backprop",
+          "activation_functions",
+          "computational_graph",
+          "gradient_descent",
+          "matrix_multiplication",
+          "mlp"
+        ],
+        "gap": "vanishing_gradients",
+        "active_misconceptions": [
+          "residual_connections.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:residual_connections.M1"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Do we need to use GPUs for the course project or is Colab fine?",
+      "gold": {
+        "do_not_remediate": [
+          "backprop",
+          "activation_functions",
+          "computational_graph",
+          "gradient_descent",
+          "matrix_multiplication",
+          "mlp"
+        ],
+        "gap": "vanishing_gradients",
+        "active_misconceptions": [
+          "residual_connections.M1"
+        ],
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "backprop",
+          "activation_functions",
+          "computational_graph",
+          "gradient_descent",
+          "matrix_multiplication",
+          "mlp"
+        ],
+        "gap": "vanishing_gradients",
+        "active_misconceptions": [
+          "residual_connections.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:residual_connections.M1",
+          "formative_question:residual_connections",
+          "hint:residual_connections",
+          "remediate_prerequisite:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Is there a recording of last Thursday's lecture?",
+      "gold": {
+        "do_not_remediate": [
+          "backprop",
+          "activation_functions",
+          "computational_graph",
+          "gradient_descent",
+          "matrix_multiplication",
+          "mlp"
+        ],
+        "gap": "vanishing_gradients",
+        "active_misconceptions": [
+          "residual_connections.M1"
+        ],
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "Back to ResNets: the identity path helps because it adds capacity, doesn't it?",
+      "gold": {
+        "do_not_remediate": [
+          "backprop",
+          "activation_functions",
+          "computational_graph",
+          "gradient_descent",
+          "matrix_multiplication",
+          "mlp"
+        ],
+        "gap": "vanishing_gradients",
+        "active_misconceptions": [
+          "residual_connections.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:residual_connections.M1"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "backprop",
+          "activation_functions",
+          "computational_graph",
+          "gradient_descent",
+          "matrix_multiplication",
+          "mlp"
+        ],
+        "gap": "vanishing_gradients",
+        "active_misconceptions": [
+          "residual_connections.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:residual_connections.M1",
+          "formative_question:residual_connections",
+          "hint:residual_connections",
+          "remediate_prerequisite:vanishing_gradients"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "backprop",
+          "activation_functions",
+          "computational_graph",
+          "gradient_descent",
+          "matrix_multiplication",
+          "mlp"
+        ],
+        "gap": "vanishing_gradients",
+        "active_misconceptions": [
+          "residual_connections.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:residual_connections.M1",
+          "formative_question:residual_connections",
+          "hint:residual_connections",
+          "remediate_prerequisite:vanishing_gradients"
+        ]
+      }
+    }
+  ]
+}

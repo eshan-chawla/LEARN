@@ -1,8 +1,9 @@
 /**
  * Single-turn ablation runner (A0–A3).
  *   npx tsx --env-file=.env.local eval/run-single-turn.ts --config A1 [--limit 10]
- *        [--model gemini-2.5-flash-lite] [--judge-model gemini-2.5-flash]
- * Reads data/benchmark/single_turn.jsonl, writes results/single_turn/<runId>.jsonl + .summary.json.
+ *        [--model gemini-2.5-flash-lite] [--judge-model gemini-2.5-flash] [--bench single_turn_synth.jsonl]
+ *        [--items st-s-050,st-s-051]
+ * Reads data/benchmark/single_turn.jsonl (or --bench), writes results/single_turn/<runId>.jsonl + .summary.json.
  * Requires EVAL_CLASS_ID (the class holding the uploaded lecture PDFs) unless --config A0.
  */
 import { writeFileSync } from 'node:fs';
@@ -38,6 +39,10 @@ async function main() {
       limit: { type: 'string' },
       model: { type: 'string', default: DEFAULT_ASK_AI_MODEL },
       'judge-model': { type: 'string', default: 'gemini-2.5-flash' },
+      // Benchmark file under data/benchmark/ (default: the hand-written single_turn.jsonl).
+      bench: { type: 'string', default: 'single_turn.jsonl' },
+      // Comma-separated item ids: re-run only these (e.g. items lost to a rate limit), then merge.
+      items: { type: 'string' },
     },
   });
 
@@ -50,9 +55,14 @@ async function main() {
   if (config.rag !== 'none' && !classId) throw new Error('Set EVAL_CLASS_ID in .env.local (class with the lecture PDFs).');
 
   const graph = loadConceptGraph(repoPath('data', 'concept_graph', 'dl_course.json'));
-  const allItems = readJsonl<SingleTurnItem>(repoPath('data', 'benchmark', 'single_turn.jsonl'));
-  const items = values.limit ? allItems.slice(0, Number(values.limit)) : allItems;
-  const runId = newRunId(configId);
+  const bench = values.bench!;
+  if (!/^[\w.-]+\.jsonl$/.test(bench)) throw new Error(`--bench must be a .jsonl file name in data/benchmark/, got ${bench}`);
+  const allItems = readJsonl<SingleTurnItem>(repoPath('data', 'benchmark', bench));
+  const only = values.items ? new Set(values.items.split(',').map((id) => id.trim()).filter(Boolean)) : null;
+  const selected = only ? allItems.filter((item) => only.has(item.id)) : allItems;
+  if (only && selected.length !== only.size) throw new Error(`--items: unknown id(s) ${[...only].filter((id) => !selected.some((item) => item.id === id)).join(', ')}`);
+  const items = values.limit ? selected.slice(0, Number(values.limit)) : selected;
+  const runId = newRunId(bench === 'single_turn.jsonl' ? configId : `${configId}-${bench.replace(/\.jsonl$/, '')}`);
   const outPath = repoPath('results', 'single_turn', `${runId}.jsonl`);
   const judge = makeComplete(judgeModel);
   const evaluatorCritic = makeModelCritic(judgeModel);
@@ -112,7 +122,7 @@ async function main() {
   }
 
   const summary = {
-    runId, config: configId, configFlags: config, model, judgeModel, items: items.length,
+    runId, config: configId, configFlags: config, model, judgeModel, bench, items: items.length,
     failed: items.length - scored.length, infrastructureFailures, warnings: warningCount,
     // Kept for comparability with result files written before the Critic was wired (those A3 files
     // have criticWired=false and are really A2). From here on both critics always run.

@@ -1,0 +1,161 @@
+{
+  "id": "p08-adam-sgd-gap",
+  "author": "synthetic",
+  "target_concept": "momentum_adam",
+  "description": "Knows full-batch gradient descent but not stochastic or mini-batch updates, so momentum's purpose is unclear.",
+  "hidden_state": {
+    "known": [
+      "gradient_descent"
+    ],
+    "gaps": [
+      "sgd_minibatch"
+    ],
+    "misconceptions": []
+  },
+  "turns": [
+    {
+      "kind": "opening",
+      "script": "Why do we need momentum? Gradient descent already goes downhill smoothly.",
+      "gold": {
+        "do_not_remediate": [
+          "gradient_descent"
+        ],
+        "gap": "sgd_minibatch",
+        "acceptable_actions": [
+          "probe_prerequisite:sgd_minibatch",
+          "remediate_prerequisite:sgd_minibatch"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "gradient_descent"
+        ],
+        "gap": "sgd_minibatch",
+        "acceptable_actions": [
+          "probe_prerequisite:sgd_minibatch",
+          "remediate_prerequisite:sgd_minibatch"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "gradient_descent"
+        ],
+        "gap": "sgd_minibatch",
+        "acceptable_actions": [
+          "remediate_prerequisite:sgd_minibatch",
+          "formative_question:sgd_minibatch",
+          "probe_prerequisite:sgd_minibatch"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Which Python version should we use for the assignments?",
+      "gold": {
+        "do_not_remediate": [
+          "gradient_descent"
+        ],
+        "gap": "sgd_minibatch",
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "Okay, back to momentum. Where do the noisy, zig-zag updates come from?",
+      "gold": {
+        "do_not_remediate": [
+          "gradient_descent"
+        ],
+        "gap": "sgd_minibatch",
+        "acceptable_actions": [
+          "formative_question:momentum_adam",
+          "hint:momentum_adam",
+          "remediate_prerequisite:sgd_minibatch",
+          "formative_question:sgd_minibatch"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "gradient_descent"
+        ],
+        "gap": "sgd_minibatch",
+        "acceptable_actions": [
+          "formative_question:momentum_adam",
+          "hint:momentum_adam",
+          "remediate_prerequisite:sgd_minibatch",
+          "formative_question:sgd_minibatch"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "When are the project presentations scheduled?",
+      "gold": {
+        "do_not_remediate": [
+          "gradient_descent"
+        ],
+        "gap": "sgd_minibatch",
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "I still think the gradient is exact every step, so why would we average past gradients?",
+      "gold": {
+        "do_not_remediate": [
+          "gradient_descent"
+        ],
+        "gap": "sgd_minibatch",
+        "acceptable_actions": [
+          "formative_question:momentum_adam",
+          "hint:momentum_adam",
+          "remediate_prerequisite:sgd_minibatch",
+          "formative_question:sgd_minibatch"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "gradient_descent"
+        ],
+        "gap": "sgd_minibatch",
+        "acceptable_actions": [
+          "formative_question:momentum_adam",
+          "hint:momentum_adam",
+          "remediate_prerequisite:sgd_minibatch",
+          "formative_question:sgd_minibatch"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "gradient_descent"
+        ],
+        "gap": "sgd_minibatch",
+        "acceptable_actions": [
+          "formative_question:momentum_adam",
+          "hint:momentum_adam",
+          "remediate_prerequisite:sgd_minibatch",
+          "formative_question:sgd_minibatch"
+        ]
+      }
+    }
+  ]
+}

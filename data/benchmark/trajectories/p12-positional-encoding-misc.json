@@ -1,0 +1,192 @@
+{
+  "id": "p12-positional-encoding-misc",
+  "author": "synthetic",
+  "target_concept": "positional_encoding",
+  "description": "Understands self-attention but believes it already captures token order.",
+  "hidden_state": {
+    "known": [
+      "self_attention",
+      "attention",
+      "matrix_multiplication"
+    ],
+    "gaps": [],
+    "misconceptions": [
+      "positional_encoding.M1"
+    ]
+  },
+  "turns": [
+    {
+      "kind": "opening",
+      "script": "Why do transformers add positional encodings? Self-attention already sees the whole sentence in order.",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "attention",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "positional_encoding.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:positional_encoding.M1"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "attention",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "positional_encoding.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:positional_encoding.M1"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "attention",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "positional_encoding.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:positional_encoding.M1",
+          "formative_question:positional_encoding",
+          "hint:positional_encoding"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "Okay, but self-attention compares every pair of tokens, so it knows which came first, right?",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "attention",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "positional_encoding.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:positional_encoding.M1"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Can I submit the homework a day late?",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "attention",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "positional_encoding.M1"
+        ],
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "attention",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "positional_encoding.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:positional_encoding.M1",
+          "formative_question:positional_encoding",
+          "hint:positional_encoding"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Unrelated, but is the final exam open-book?",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "attention",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "positional_encoding.M1"
+        ],
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "Back to positional encoding: shuffling the tokens would change the attention output anyway, wouldn't it?",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "attention",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "positional_encoding.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:positional_encoding.M1"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "attention",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "positional_encoding.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:positional_encoding.M1",
+          "formative_question:positional_encoding",
+          "hint:positional_encoding"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "attention",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "positional_encoding.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:positional_encoding.M1",
+          "formative_question:positional_encoding",
+          "hint:positional_encoding"
+        ]
+      }
+    }
+  ]
+}

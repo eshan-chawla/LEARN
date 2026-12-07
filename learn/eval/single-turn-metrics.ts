@@ -11,7 +11,8 @@ export interface GoldSource {
 /** One line of data/benchmark/single_turn.jsonl (see data/benchmark/README.md). */
 export interface SingleTurnItem {
   id: string;
-  author: 'eshan' | 'joao';
+  /** `synthetic`: generated from a lecture page by eval/generate-synthetic-benchmark.ts. */
+  author: 'eshan' | 'joao' | 'synthetic';
   lecture: number | null;
   type: ItemType;
   question: string;
@@ -20,6 +21,8 @@ export interface SingleTurnItem {
   gold_sources: GoldSource[] | null;
   concept_ids: string[];
   status?: 'draft' | 'final';
+  /** Provenance of a synthetic item. */
+  generator?: { model: string; seed: number; query: string };
 }
 
 /** Distinct excerpt indices cited as [n], [n][m] or [n, m], in order of first appearance. */

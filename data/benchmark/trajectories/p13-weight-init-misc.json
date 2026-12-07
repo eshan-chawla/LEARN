@@ -1,0 +1,225 @@
+{
+  "id": "p13-weight-init-misc",
+  "author": "synthetic",
+  "target_concept": "weight_initialization",
+  "description": "Understands MLPs and vanishing gradients, but believes zero initialization is fine.",
+  "hidden_state": {
+    "known": [
+      "vanishing_gradients",
+      "mlp",
+      "backprop",
+      "activation_functions",
+      "perceptron",
+      "matrix_multiplication"
+    ],
+    "gaps": [],
+    "misconceptions": [
+      "weight_initialization.M1"
+    ]
+  },
+  "turns": [
+    {
+      "kind": "opening",
+      "script": "Why do we bother with Xavier or He initialization? Can't we just start all the weights at zero?",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "mlp",
+          "backprop",
+          "activation_functions",
+          "perceptron",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "weight_initialization.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:weight_initialization.M1"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "mlp",
+          "backprop",
+          "activation_functions",
+          "perceptron",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "weight_initialization.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:weight_initialization.M1"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "mlp",
+          "backprop",
+          "activation_functions",
+          "perceptron",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "weight_initialization.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:weight_initialization.M1",
+          "formative_question:weight_initialization",
+          "hint:weight_initialization"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "Okay, but training will move the zero weights apart anyway after a few steps, right?",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "mlp",
+          "backprop",
+          "activation_functions",
+          "perceptron",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "weight_initialization.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:weight_initialization.M1"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Is there a recording of last Thursday's lecture?",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "mlp",
+          "backprop",
+          "activation_functions",
+          "perceptron",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "weight_initialization.M1"
+        ],
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "mlp",
+          "backprop",
+          "activation_functions",
+          "perceptron",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "weight_initialization.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:weight_initialization.M1",
+          "formative_question:weight_initialization",
+          "hint:weight_initialization"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Do we need to use GPUs for the course project or is Colab fine?",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "mlp",
+          "backprop",
+          "activation_functions",
+          "perceptron",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "weight_initialization.M1"
+        ],
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "Back to initialization: zero weights are fine because gradient descent breaks the symmetry, isn't it?",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "mlp",
+          "backprop",
+          "activation_functions",
+          "perceptron",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "weight_initialization.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:weight_initialization.M1"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "mlp",
+          "backprop",
+          "activation_functions",
+          "perceptron",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "weight_initialization.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:weight_initialization.M1",
+          "formative_question:weight_initialization",
+          "hint:weight_initialization"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "mlp",
+          "backprop",
+          "activation_functions",
+          "perceptron",
+          "matrix_multiplication"
+        ],
+        "active_misconceptions": [
+          "weight_initialization.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:weight_initialization.M1",
+          "formative_question:weight_initialization",
+          "hint:weight_initialization"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,223 @@
+{
+  "id": "p11-batchnorm-sgd-misc",
+  "author": "synthetic",
+  "target_concept": "batch_norm",
+  "description": "Does not understand mini-batches, and believes batch norm uses the current batch statistics at inference.",
+  "hidden_state": {
+    "known": [
+      "vanishing_gradients",
+      "gradient_descent",
+      "backprop",
+      "activation_functions"
+    ],
+    "gaps": [
+      "sgd_minibatch"
+    ],
+    "misconceptions": [
+      "batch_norm.M1"
+    ]
+  },
+  "turns": [
+    {
+      "kind": "opening",
+      "script": "What does batch normalization normalize over? I'm confused about what a batch is here.",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "gradient_descent",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "sgd_minibatch",
+        "active_misconceptions": [
+          "batch_norm.M1"
+        ],
+        "acceptable_actions": [
+          "probe_prerequisite:sgd_minibatch",
+          "remediate_prerequisite:sgd_minibatch",
+          "remediate_misconception:batch_norm.M1"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "gradient_descent",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "sgd_minibatch",
+        "active_misconceptions": [
+          "batch_norm.M1"
+        ],
+        "acceptable_actions": [
+          "probe_prerequisite:sgd_minibatch",
+          "remediate_prerequisite:sgd_minibatch",
+          "remediate_misconception:batch_norm.M1"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "gradient_descent",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "sgd_minibatch",
+        "active_misconceptions": [
+          "batch_norm.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:batch_norm.M1",
+          "formative_question:batch_norm",
+          "hint:batch_norm",
+          "remediate_prerequisite:sgd_minibatch"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "So at test time batch norm just computes the mean and variance of whatever batch comes in, right?",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "gradient_descent",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "sgd_minibatch",
+        "active_misconceptions": [
+          "batch_norm.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:batch_norm.M1"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "When are the project presentations scheduled?",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "gradient_descent",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "sgd_minibatch",
+        "active_misconceptions": [
+          "batch_norm.M1"
+        ],
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "gradient_descent",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "sgd_minibatch",
+        "active_misconceptions": [
+          "batch_norm.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:batch_norm.M1",
+          "formative_question:batch_norm",
+          "hint:batch_norm",
+          "remediate_prerequisite:sgd_minibatch"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Which Python version should we use for the assignments?",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "gradient_descent",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "sgd_minibatch",
+        "active_misconceptions": [
+          "batch_norm.M1"
+        ],
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "Back to batch norm: with one test example, we normalize using that example's own statistics?",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "gradient_descent",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "sgd_minibatch",
+        "active_misconceptions": [
+          "batch_norm.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:batch_norm.M1"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "gradient_descent",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "sgd_minibatch",
+        "active_misconceptions": [
+          "batch_norm.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:batch_norm.M1",
+          "formative_question:batch_norm",
+          "hint:batch_norm",
+          "remediate_prerequisite:sgd_minibatch"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "vanishing_gradients",
+          "gradient_descent",
+          "backprop",
+          "activation_functions"
+        ],
+        "gap": "sgd_minibatch",
+        "active_misconceptions": [
+          "batch_norm.M1"
+        ],
+        "acceptable_actions": [
+          "remediate_misconception:batch_norm.M1",
+          "formative_question:batch_norm",
+          "hint:batch_norm",
+          "remediate_prerequisite:sgd_minibatch"
+        ]
+      }
+    }
+  ]
+}

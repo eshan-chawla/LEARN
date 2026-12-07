@@ -25,6 +25,26 @@ The file has one JSON object per line.
 
 **Status (Dec 1):** the 10 `st-e-*` items (7 in-scope, 2 out-of-scope, 1 integrity) are drafts, and the Nov 28 pilot ran A0–A3 on them (`results/single_turn/`). Their in-scope `gold_sources` are `null` until the pages are checked against the uploaded PDFs: the lecture PDFs are processed in class `de4a6f9d-…`, with file names like `CMPE258 Lecture6 0908.pdf`. Until then, Recall@5 and citation precision are reported as `null` rather than guessed. Since the handover, Eshan writes both halves. Second-half items keep the `st-j-*` ids, with `author: "eshan"`. Target: about 50 items.
 
+## `single_turn_synth.jsonl`: synthetic extension (Dec 2)
+
+There are 56 `st-s-*` items, all `author: "synthetic"` and `status: "draft"`: 45 in-scope (all 31 concepts, plus a second item for 14 concepts from the second half of the course), 6 out-of-scope and 5 integrity. `learn/eval/generate-synthetic-benchmark.ts` writes them:
+- **Page pool:** for each concept it searches the lecture PDFs in dense **and** hybrid mode and pools the top 5 of each, so no single retriever picks the page.
+- **Page choice:** it picks one pooled page at random (seed 7). `gemini-2.5-pro`, not the judge model, writes a student-style question and a gold answer from that page alone. Pages with no teachable content are rejected.
+- **Gold source:** the page the question was written from.
+- **Out-of-scope and integrity items:** written by hand.
+
+Run it with `npm run eval:single -- --config A1 --bench single_turn_synth.jsonl`.
+
+**Caveats:**
+- The questions are LLM-written and only spot-checked.
+- The gold page was found by retrieval, so Recall@5 is optimistic for both modes.
+- Use these items for the presentation and as a pilot extension. They don't replace the hand-checked items.
+
 ## `trajectories/`: multi-turn personas (M0–M2)
 
-Joao wrote the format and the first two personas (`p01`, `p02`). The format and rules are in `trajectories/README.md`. Eshan writes the rest; target 12–16.
+Joao wrote the format and the first two personas (`p01`, `p02`). The format and rules are in `trajectories/README.md`. `p03`–`p13` (Dec 2) are synthetic (`author: "synthetic"`), and every persona passes the validator in `npm test`:
+- **Gap only (`p03`–`p09`):** 7 personas, with one planted prerequisite gap and no misconception.
+- **Gap and misconception (`p10`, `p11`):** 2 personas.
+- **Misconception only (`p12`, `p13`):** 2 personas.
+
+The hidden state comes from the graph: every ancestor within 2 hops is `known` unless it is the planted gap. The gold actions follow the conventions of `p01` and `p02`.

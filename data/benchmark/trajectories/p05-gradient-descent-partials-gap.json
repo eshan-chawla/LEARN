@@ -1,0 +1,183 @@
+{
+  "id": "p05-gradient-descent-partials-gap",
+  "author": "synthetic",
+  "target_concept": "gradient_descent",
+  "description": "Knows single-variable derivatives and loss functions, but not partial derivatives or what a gradient vector is.",
+  "hidden_state": {
+    "known": [
+      "loss_functions",
+      "derivatives",
+      "probability_basics"
+    ],
+    "gaps": [
+      "partial_derivatives"
+    ],
+    "misconceptions": []
+  },
+  "turns": [
+    {
+      "kind": "opening",
+      "script": "Why does gradient descent move in the direction of the negative gradient? What is the gradient of a loss with many weights?",
+      "gold": {
+        "do_not_remediate": [
+          "loss_functions",
+          "derivatives",
+          "probability_basics"
+        ],
+        "gap": "partial_derivatives",
+        "acceptable_actions": [
+          "probe_prerequisite:partial_derivatives",
+          "remediate_prerequisite:partial_derivatives"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "loss_functions",
+          "derivatives",
+          "probability_basics"
+        ],
+        "gap": "partial_derivatives",
+        "acceptable_actions": [
+          "probe_prerequisite:partial_derivatives",
+          "remediate_prerequisite:partial_derivatives"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "loss_functions",
+          "derivatives",
+          "probability_basics"
+        ],
+        "gap": "partial_derivatives",
+        "acceptable_actions": [
+          "remediate_prerequisite:partial_derivatives",
+          "formative_question:partial_derivatives",
+          "probe_prerequisite:partial_derivatives"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "When are the project presentations scheduled?",
+      "gold": {
+        "do_not_remediate": [
+          "loss_functions",
+          "derivatives",
+          "probability_basics"
+        ],
+        "gap": "partial_derivatives",
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "Okay, back to gradient descent. How do we get one number per weight to update?",
+      "gold": {
+        "do_not_remediate": [
+          "loss_functions",
+          "derivatives",
+          "probability_basics"
+        ],
+        "gap": "partial_derivatives",
+        "acceptable_actions": [
+          "formative_question:gradient_descent",
+          "hint:gradient_descent",
+          "remediate_prerequisite:partial_derivatives",
+          "formative_question:partial_derivatives"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "loss_functions",
+          "derivatives",
+          "probability_basics"
+        ],
+        "gap": "partial_derivatives",
+        "acceptable_actions": [
+          "formative_question:gradient_descent",
+          "hint:gradient_descent",
+          "remediate_prerequisite:partial_derivatives",
+          "formative_question:partial_derivatives"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Which Python version should we use for the assignments?",
+      "gold": {
+        "do_not_remediate": [
+          "loss_functions",
+          "derivatives",
+          "probability_basics"
+        ],
+        "gap": "partial_derivatives",
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "I get that we step downhill, but how is the downhill direction computed for all the weights?",
+      "gold": {
+        "do_not_remediate": [
+          "loss_functions",
+          "derivatives",
+          "probability_basics"
+        ],
+        "gap": "partial_derivatives",
+        "acceptable_actions": [
+          "formative_question:gradient_descent",
+          "hint:gradient_descent",
+          "remediate_prerequisite:partial_derivatives",
+          "formative_question:partial_derivatives"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "loss_functions",
+          "derivatives",
+          "probability_basics"
+        ],
+        "gap": "partial_derivatives",
+        "acceptable_actions": [
+          "formative_question:gradient_descent",
+          "hint:gradient_descent",
+          "remediate_prerequisite:partial_derivatives",
+          "formative_question:partial_derivatives"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "loss_functions",
+          "derivatives",
+          "probability_basics"
+        ],
+        "gap": "partial_derivatives",
+        "acceptable_actions": [
+          "formative_question:gradient_descent",
+          "hint:gradient_descent",
+          "remediate_prerequisite:partial_derivatives",
+          "formative_question:partial_derivatives"
+        ]
+      }
+    }
+  ]
+}

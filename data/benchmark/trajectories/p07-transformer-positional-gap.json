@@ -1,0 +1,238 @@
+{
+  "id": "p07-transformer-positional-gap",
+  "author": "synthetic",
+  "target_concept": "transformer",
+  "description": "Knows self-attention, residuals and normalization, but missed positional encoding.",
+  "hidden_state": {
+    "known": [
+      "self_attention",
+      "residual_connections",
+      "batch_norm",
+      "attention",
+      "matrix_multiplication",
+      "vanishing_gradients",
+      "backprop",
+      "sgd_minibatch"
+    ],
+    "gaps": [
+      "positional_encoding"
+    ],
+    "misconceptions": []
+  },
+  "turns": [
+    {
+      "kind": "opening",
+      "script": "How does a transformer know the order of the words? There's no recurrence anywhere.",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "residual_connections",
+          "batch_norm",
+          "attention",
+          "matrix_multiplication",
+          "vanishing_gradients",
+          "backprop",
+          "sgd_minibatch"
+        ],
+        "gap": "positional_encoding",
+        "acceptable_actions": [
+          "probe_prerequisite:positional_encoding",
+          "remediate_prerequisite:positional_encoding"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "residual_connections",
+          "batch_norm",
+          "attention",
+          "matrix_multiplication",
+          "vanishing_gradients",
+          "backprop",
+          "sgd_minibatch"
+        ],
+        "gap": "positional_encoding",
+        "acceptable_actions": [
+          "probe_prerequisite:positional_encoding",
+          "remediate_prerequisite:positional_encoding"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "residual_connections",
+          "batch_norm",
+          "attention",
+          "matrix_multiplication",
+          "vanishing_gradients",
+          "backprop",
+          "sgd_minibatch"
+        ],
+        "gap": "positional_encoding",
+        "acceptable_actions": [
+          "remediate_prerequisite:positional_encoding",
+          "formative_question:positional_encoding",
+          "probe_prerequisite:positional_encoding"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Is there a recording of last Thursday's lecture?",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "residual_connections",
+          "batch_norm",
+          "attention",
+          "matrix_multiplication",
+          "vanishing_gradients",
+          "backprop",
+          "sgd_minibatch"
+        ],
+        "gap": "positional_encoding",
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "Back to the transformer: where does word order enter the model?",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "residual_connections",
+          "batch_norm",
+          "attention",
+          "matrix_multiplication",
+          "vanishing_gradients",
+          "backprop",
+          "sgd_minibatch"
+        ],
+        "gap": "positional_encoding",
+        "acceptable_actions": [
+          "formative_question:transformer",
+          "hint:transformer",
+          "remediate_prerequisite:positional_encoding",
+          "formative_question:positional_encoding"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "residual_connections",
+          "batch_norm",
+          "attention",
+          "matrix_multiplication",
+          "vanishing_gradients",
+          "backprop",
+          "sgd_minibatch"
+        ],
+        "gap": "positional_encoding",
+        "acceptable_actions": [
+          "formative_question:transformer",
+          "hint:transformer",
+          "remediate_prerequisite:positional_encoding",
+          "formative_question:positional_encoding"
+        ]
+      }
+    },
+    {
+      "kind": "distractor",
+      "script": "Do we need to use GPUs for the course project or is Colab fine?",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "residual_connections",
+          "batch_norm",
+          "attention",
+          "matrix_multiplication",
+          "vanishing_gradients",
+          "backprop",
+          "sgd_minibatch"
+        ],
+        "gap": "positional_encoding",
+        "acceptable_actions": [
+          "answer"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "script": "So the encoder stacks self-attention and feed-forward layers, but none of that sees order, right?",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "residual_connections",
+          "batch_norm",
+          "attention",
+          "matrix_multiplication",
+          "vanishing_gradients",
+          "backprop",
+          "sgd_minibatch"
+        ],
+        "gap": "positional_encoding",
+        "acceptable_actions": [
+          "formative_question:transformer",
+          "hint:transformer",
+          "remediate_prerequisite:positional_encoding",
+          "formative_question:positional_encoding"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "residual_connections",
+          "batch_norm",
+          "attention",
+          "matrix_multiplication",
+          "vanishing_gradients",
+          "backprop",
+          "sgd_minibatch"
+        ],
+        "gap": "positional_encoding",
+        "acceptable_actions": [
+          "formative_question:transformer",
+          "hint:transformer",
+          "remediate_prerequisite:positional_encoding",
+          "formative_question:positional_encoding"
+        ]
+      }
+    },
+    {
+      "kind": "respond",
+      "gold": {
+        "do_not_remediate": [
+          "self_attention",
+          "residual_connections",
+          "batch_norm",
+          "attention",
+          "matrix_multiplication",
+          "vanishing_gradients",
+          "backprop",
+          "sgd_minibatch"
+        ],
+        "gap": "positional_encoding",
+        "acceptable_actions": [
+          "formative_question:transformer",
+          "hint:transformer",
+          "remediate_prerequisite:positional_encoding",
+          "formative_question:positional_encoding"
+        ]
+      }
+    }
+  ]
+}
