@@ -1,5 +1,6 @@
 import type { TutorAction } from '@/lib/tutor/policy';
 import type { LearnerState } from '@/lib/tutor/types';
+import type { UsageByStage } from '@/eval/usage-meter';
 
 /**
  * Multi-turn evaluation (J3) data shapes: persona cards in data/benchmark/trajectories/*.json
@@ -74,6 +75,10 @@ export interface TrajectoryTurnLog {
   error?: string | null;
   memoryChars: number;
   latencyMs: Record<string, number>;
+  /** Model calls of this tutor turn by pipeline stage (eval/usage-meter.ts). Absent in runs before Dec 8. */
+  tokens?: UsageByStage;
+  /** Pipeline warnings (diagnoser or summary failures, parse problems). Absent in runs before Dec 8. */
+  warnings?: string[];
 }
 
 /** All turns of one persona under one condition and seed, in turn order. */

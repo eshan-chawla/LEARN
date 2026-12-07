@@ -11,18 +11,19 @@
  */
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { callAskAiModel } from '@/lib/ask-ai/chat-provider';
-import { DEFAULT_ASK_AI_MODEL, normalizeAskAiModel, type AskAiModel } from '@/lib/ask-ai/models';
+import { callAskAiModel, resolvedModelId } from '@/lib/ask-ai/chat-provider';
+import { DEFAULT_ASK_AI_MODEL, type AskAiModel } from '@/lib/ask-ai/models';
 import type { ConceptGraph } from '@/lib/tutor/concept-graph';
 import { loadConceptGraph } from '@/lib/tutor/graph-io';
 import { createSession, runTutorTurn, type MemoryMode, type RagMode, type TutorConfig, type TutorDeps } from '@/lib/tutor/pipeline';
-import { createEvalDeps } from '@/eval/configs';
+import { createEvalDeps, EVAL_RETRIES, requireModel } from '@/eval/configs';
 import { appendJsonl, newRunId, readJsonl, repoPath } from '@/eval/io';
 import { assertValidPersonas, loadPersonas } from '@/eval/personas';
 import { simulateStudentTurn, type CompleteText, type TutorView } from '@/eval/simulated-student';
 import { retrievalFailure } from '@/eval/single-turn-metrics';
 import { summarizeRows } from '@/eval/trajectory-metrics';
 import type { Persona, SimMode, TrajectoryTurnLog } from '@/eval/trajectory-types';
+import { summarizeUsage, UsageMeter, type UsageSummary } from '@/eval/usage-meter';
 
 /** Paper labels for the memory conditions. */
 export const MEMORY_CONDITIONS: Record<MemoryMode, string> = {
@@ -49,6 +50,8 @@ export interface RunTrajectoryOptions {
   simComplete?: CompleteText;
   /** Called after every turn (the CLI appends the row to the JSONL file). */
   onTurn?: (row: TrajectoryTurnLog) => void;
+  /** The meter behind `deps`' hooks; reset before each tutor turn so each row gets its own usage. */
+  meter?: UsageMeter;
 }
 
 function errorText(error: unknown): string {
@@ -61,7 +64,7 @@ function errorText(error: unknown): string {
  * discard the whole trajectory.
  */
 export async function runTrajectory(options: RunTrajectoryOptions): Promise<TrajectoryTurnLog[]> {
-  const { runId, persona, graph, classId, config, deps, sim, seed, model, simComplete, onTurn } = options;
+  const { runId, persona, graph, classId, config, deps, sim, seed, model, simComplete, onTurn, meter } = options;
   const condition = MEMORY_CONDITIONS[config.memory];
   let session = createSession(graph);
   let tutor: TutorView | null = null;
@@ -87,6 +90,7 @@ export async function runTrajectory(options: RunTrajectoryOptions): Promise<Traj
 
     let row: TrajectoryTurnLog;
     const started = performance.now();
+    meter?.reset();
     try {
       const result = await runTutorTurn({ classId, graph, session, studentMessage }, config, deps);
       session = result.session;
@@ -101,6 +105,8 @@ export async function runTrajectory(options: RunTrajectoryOptions): Promise<Traj
         error: null,
         memoryChars: result.memoryChars,
         latencyMs: { ...result.latencyMs, total: Math.round(performance.now() - started) },
+        ...(meter ? { tokens: meter.snapshot() } : {}),
+        warnings: result.warnings,
       };
     } catch (error) {
       // Keep the student's message in the history so the next turn still makes sense.
@@ -116,6 +122,7 @@ export async function runTrajectory(options: RunTrajectoryOptions): Promise<Traj
         error: errorText(error),
         memoryChars: 0,
         latencyMs: { total: Math.round(performance.now() - started) },
+        ...(meter ? { tokens: meter.snapshot() } : {}),
       };
     }
     rows.push(row);
@@ -167,7 +174,7 @@ async function main() {
   if (sim !== 'scripted' && sim !== 'llm') throw new Error(`Unknown --sim ${values.sim}`);
   const seed = Number(values.seed);
   if (!Number.isInteger(seed)) throw new Error('--seed must be an integer');
-  const model = normalizeAskAiModel(values.model, DEFAULT_ASK_AI_MODEL);
+  const model = requireModel(values.model, '--model');
   const classId = process.env.EVAL_CLASS_ID ?? '';
   if (rag !== 'none' && !classId) throw new Error('Set EVAL_CLASS_ID in .env.local (class with the lecture PDFs), or pass --rag none.');
 
@@ -178,17 +185,18 @@ async function main() {
   if (values.limit) personas = personas.slice(0, Number(values.limit));
   if (personas.length === 0) throw new Error('No personas selected.');
 
-  const runId = values['run-id'] ?? newRunId(`traj-${sim}-s${seed}`);
+  const runId = values['run-id'] ?? newRunId(`traj-${sim}-s${seed}-${model}`);
   const outPath = repoPath('results', 'trajectories', `${runId}.jsonl`);
   // The Critic comes with the deps (system model); the pipeline only calls it when --critic is set.
-  const deps = createEvalDeps({ model, classId });
+  const meter = new UsageMeter({ retries: EVAL_RETRIES, log: (message) => console.error(message) });
+  const deps = createEvalDeps({ model, classId, hooks: meter.hooks });
   const simComplete = sim === 'llm' ? makeSimComplete(model) : undefined;
 
   for (const memory of memories) {
     const config: TutorConfig = { rag, critic: values.critic!, memory };
     for (const persona of personas) {
       const rows = await runTrajectory({
-        runId, persona, graph, classId, config, deps, sim, seed, model, simComplete,
+        runId, persona, graph, classId, config, deps, sim, seed, model, simComplete, meter,
         onTurn: (row) => {
           appendJsonl(outPath, row);
           const action = row.action ? `${row.action.type}` : row.error ? `ERROR ${row.error}` : 'null';
@@ -204,11 +212,17 @@ async function main() {
     }
   }
 
+  const logged = readJsonl<TrajectoryTurnLog>(outPath);
+  const usageByCondition: Record<string, UsageSummary> = {};
+  for (const condition of new Set(logged.map((row) => row.condition))) {
+    usageByCondition[condition] = summarizeUsage(logged.filter((row) => row.condition === condition && !row.error && row.tokens).map((row) => row.tokens!));
+  }
   const summary = {
     runId,
-    flags: { memory: memories, rag, critic: values.critic, sim, seed, model, personas: personas.map((p) => p.id) },
+    flags: { memory: memories, rag, critic: values.critic, sim, seed, model, modelId: resolvedModelId(model), personas: personas.map((p) => p.id) },
     criticWired: Boolean(values.critic),
-    conditions: summarizeRows(readJsonl<TrajectoryTurnLog>(outPath), seed),
+    conditions: summarizeRows(logged, seed),
+    usageByCondition,
   };
   writeFileSync(repoPath('results', 'trajectories', `${runId}.summary.json`), `${JSON.stringify(summary, null, 2)}\n`);
   console.log(JSON.stringify(summary, null, 2));

@@ -7,13 +7,19 @@ import { miniGraph } from '@/lib/tutor/__tests__/fixtures';
 // Only the network edges are mocked: the model call and the Modal retrieval webhook.
 const calls: Array<{ prompt: string; json: boolean }> = [];
 let criticReply = '';
+/** Errors to throw, in order, before the mock answers normally (for the retry tests). */
+const failures: Error[] = [];
+const USAGE = { promptTokens: 100, outputTokens: 20, thoughtsTokens: 5, totalTokens: 125 };
 
-vi.mock('@/lib/ask-ai/chat-provider', () => ({
+vi.mock('@/lib/ask-ai/chat-provider', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/ask-ai/chat-provider')>()),
   callAskAiModel: vi.fn(async (contents: Array<{ parts: Array<{ text: string }> }>, _model: unknown, options: { json?: boolean }) => {
     const prompt = contents[0].parts[0].text;
     calls.push({ prompt, json: Boolean(options.json) });
-    if (prompt.includes('grounding and academic-integrity checker')) return { text: criticReply };
-    return { text: JSON.stringify({ reply: 'Backprop applies the chain rule [1]. It was invented in 2015 [1].', action: { type: 'answer', concept_id: 'backprop' } }) };
+    const failure = failures.shift();
+    if (failure) throw failure;
+    if (prompt.includes('grounding and academic-integrity checker')) return { text: criticReply, usage: USAGE };
+    return { text: JSON.stringify({ reply: 'Backprop applies the chain rule [1]. It was invented in 2015 [1].', action: { type: 'answer', concept_id: 'backprop' } }), usage: USAGE };
   }),
 }));
 
@@ -40,7 +46,8 @@ vi.mock('@/lib/retrieval/modal-client', () => ({
   searchModalRetrieval: vi.fn(async () => ({ hits: [HIT] })),
 }));
 
-const { createTutorDeps, makeModelCritic } = await import('@/lib/tutor/app-deps');
+const { AskAiHttpError } = await import('@/lib/ask-ai/chat-provider');
+const { createTutorDeps, isTransientModelError, makeComplete, makeModelCritic } = await import('@/lib/tutor/app-deps');
 const { createSession, runTutorTurn } = await import('@/lib/tutor/pipeline');
 
 const REVISE = JSON.stringify({
@@ -55,6 +62,7 @@ const REVISE = JSON.stringify({
 
 beforeEach(() => {
   calls.length = 0;
+  failures.length = 0;
   criticReply = REVISE;
 });
 
@@ -112,5 +120,65 @@ describe('app path: runTutorTurn with createTutorDeps and critic on', () => {
     );
     expect(result.critic).toBeNull();
     expect(calls.some((c) => c.prompt.includes('grounding and academic-integrity checker'))).toBe(false);
+  });
+});
+
+describe('model-call hooks (eval metering and retries)', () => {
+  const graph = miniGraph();
+
+  it('reports usage per stage: generate from the pipeline, critic from the Critic', async () => {
+    const seen: Array<{ stage: string; total: number | undefined }> = [];
+    const deps = createTutorDeps({
+      model: DEFAULT_ASK_AI_MODEL,
+      hooks: { onUsage: (stage, usage) => seen.push({ stage, total: usage?.totalTokens }) },
+    });
+    await runTutorTurn(
+      { classId: 'class-1', graph, session: createSession(graph), studentMessage: 'Why do we multiply gradients in backprop?' },
+      { rag: 'dense', critic: true, memory: 'none' },
+      deps
+    );
+    expect(seen).toEqual([{ stage: 'generate', total: 125 }, { stage: 'critic', total: 125 }]);
+  });
+
+  it('tags a caller-named critic stage (the evaluator critic)', async () => {
+    const stages: string[] = [];
+    await makeModelCritic(DEFAULT_ASK_AI_MODEL, { onUsage: (stage) => stages.push(stage) }, 'evalCritic')({
+      question: 'q', answer: 'a [1]', excerpts: [{ index: 1, text: 't', sourceId: 's', pageNumber: 1, startSeconds: null }],
+    });
+    expect(stages).toEqual(['evalCritic']);
+  });
+
+  it('retries a rate limit, then succeeds, and reports each retry', async () => {
+    failures.push(new AskAiHttpError('Resource exhausted', 429));
+    const retries: number[] = [];
+    const complete = makeComplete(DEFAULT_ASK_AI_MODEL, { retries: 2, retryBaseMs: 0, onRetry: (_stage, attempt) => retries.push(attempt) });
+    await expect(complete('hello', { json: true, stage: 'judge' })).resolves.toContain('Backprop');
+    expect(retries).toEqual([1]);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('does not retry a bad request, and does not retry at all by default', async () => {
+    failures.push(new AskAiHttpError('Invalid argument', 400));
+    await expect(makeComplete(DEFAULT_ASK_AI_MODEL, { retries: 3, retryBaseMs: 0 })('x', { json: false })).rejects.toThrow('Invalid argument');
+    expect(calls).toHaveLength(1);
+
+    failures.push(new AskAiHttpError('overloaded', 503));
+    await expect(makeComplete(DEFAULT_ASK_AI_MODEL)('x', { json: false })).rejects.toThrow('overloaded');
+    expect(calls).toHaveLength(2);
+  });
+
+  it('gives up after the last retry with the provider error', async () => {
+    failures.push(new AskAiHttpError('overloaded', 503), new AskAiHttpError('overloaded', 503), new AskAiHttpError('overloaded', 503));
+    await expect(makeComplete(DEFAULT_ASK_AI_MODEL, { retries: 2, retryBaseMs: 0 })('x', { json: false })).rejects.toThrow('overloaded');
+    expect(calls).toHaveLength(3);
+  });
+
+  it('classifies transient errors', () => {
+    expect(isTransientModelError(new AskAiHttpError('x', 429))).toBe(true);
+    expect(isTransientModelError(new AskAiHttpError('x', 500))).toBe(true);
+    expect(isTransientModelError(new AskAiHttpError('x', 401))).toBe(false);
+    expect(isTransientModelError(Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' }))).toBe(true);
+    expect(isTransientModelError(new TypeError('fetch failed'))).toBe(true);
+    expect(isTransientModelError(new Error('Missing GEMINI_API_KEY on the server'))).toBe(false);
   });
 });

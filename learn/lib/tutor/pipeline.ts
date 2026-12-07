@@ -50,8 +50,14 @@ export interface TutorSession {
   pendingProbe: PendingProbe | null;
 }
 
+export interface CompleteOptions {
+  json: boolean;
+  /** Which pipeline stage makes the call (diagnose, generate, summary, ...), for token metering. */
+  stage?: string;
+}
+
 export interface TutorDeps {
-  complete: (prompt: string, options: { json: boolean }) => Promise<string>;
+  complete: (prompt: string, options: CompleteOptions) => Promise<string>;
   retrieve: (request: { query: string; classId: string; mode: 'dense' | 'hybrid'; limit: number }) => Promise<RetrievalHit[]>;
   critique?: CritiqueFn;
 }
@@ -132,7 +138,7 @@ export async function runTutorTurn(
       diagnoseTurn(
         graph,
         { previousTutorMessage, pendingProbe: session.pendingProbe, studentMessage },
-        (prompt) => deps.complete(prompt, { json: true })
+        (prompt) => deps.complete(prompt, { json: true, stage: 'diagnose' })
       ).catch(
         (error): DiagnosisResult => ({
           targetConceptId: null,
@@ -211,7 +217,7 @@ export async function runTutorTurn(
   }
 
   const prompt = buildTutorPrompt({ studentMessage, excerpts, memoryBlock, decision, graph, ragEnabled: config.rag !== 'none' });
-  const generated = parseTutorReply(await timed('generate', () => deps.complete(prompt, { json: true })), graph);
+  const generated = parseTutorReply(await timed('generate', () => deps.complete(prompt, { json: true, stage: 'generate' })), graph);
   // In structured mode the policy's action is used and the generator's action is ignored, so
   // problems with that field are not failures; reply-parsing problems still are.
   const generatorWarnings = decision
@@ -256,7 +262,7 @@ export async function runTutorTurn(
     try {
       const updated = await timed('summary', () =>
         // Half the budget is reserved for the previous tutor message (composeMemoryBlock).
-        deps.complete(buildSummaryPrompt(session.summary, studentMessage, reply, Math.floor(budget / 2)), { json: false })
+        deps.complete(buildSummaryPrompt(session.summary, studentMessage, reply, Math.floor(budget / 2)), { json: false, stage: 'summary' })
       );
       summary = clampToBudget(updated.trim(), budget);
       steps.push({ id: 'memory', kind: 'memory', title: 'Updated conversation summary', detail: `${summary.length} chars`, ok: true });

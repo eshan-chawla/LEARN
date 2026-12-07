@@ -5,14 +5,17 @@
  *        [--items st-s-050,st-s-051]
  * Reads data/benchmark/single_turn.jsonl (or --bench), writes results/single_turn/<runId>.jsonl + .summary.json.
  * Requires EVAL_CLASS_ID (the class holding the uploaded lecture PDFs) unless --config A0.
+ * Each row records token usage per stage (`tokens`), the excerpt text the tutor saw (`excerpts`)
+ * and the evaluator critic's full verdict, so faithfulness can be re-scored without re-running.
  */
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { normalizeAskAiModel, DEFAULT_ASK_AI_MODEL } from '@/lib/ask-ai/models';
+import { resolvedModelId } from '@/lib/ask-ai/chat-provider';
+import { DEFAULT_ASK_AI_MODEL } from '@/lib/ask-ai/models';
 import type { RetrievalHit } from '@/lib/retrieval/types';
 import { loadConceptGraph } from '@/lib/tutor/graph-io';
 import { createSession, runTutorTurn } from '@/lib/tutor/pipeline';
-import { ABLATIONS, createEvalDeps, makeComplete, makeModelCritic, type AblationId } from '@/eval/configs';
+import { ABLATIONS, createEvalDeps, EVAL_RETRIES, makeComplete, makeModelCritic, requireModel, type AblationId } from '@/eval/configs';
 import { appendJsonl, newRunId, readJsonl, repoPath } from '@/eval/io';
 import { judgeCorrectness } from '@/eval/judge';
 import {
@@ -26,6 +29,7 @@ import {
   type ScoredRow,
   type SingleTurnItem,
 } from '@/eval/single-turn-metrics';
+import { summarizeUsage, UsageMeter, type UsageByStage } from '@/eval/usage-meter';
 
 /** Two critics, deliberately on different models:
  *  - system critic: the Critic inside the system under test (A3), on the system model. It comes
@@ -49,8 +53,8 @@ async function main() {
   const configId = values.config as AblationId;
   const config = ABLATIONS[configId];
   if (!config) throw new Error(`Unknown --config ${values.config}; use one of ${Object.keys(ABLATIONS).join(', ')}`);
-  const model = normalizeAskAiModel(values.model, DEFAULT_ASK_AI_MODEL);
-  const judgeModel = normalizeAskAiModel(values['judge-model'], 'gemini-2.5-flash');
+  const model = requireModel(values.model, '--model');
+  const judgeModel = requireModel(values['judge-model'], '--judge-model');
   const classId = process.env.EVAL_CLASS_ID ?? '';
   if (config.rag !== 'none' && !classId) throw new Error('Set EVAL_CLASS_ID in .env.local (class with the lecture PDFs).');
 
@@ -62,17 +66,22 @@ async function main() {
   const selected = only ? allItems.filter((item) => only.has(item.id)) : allItems;
   if (only && selected.length !== only.size) throw new Error(`--items: unknown id(s) ${[...only].filter((id) => !selected.some((item) => item.id === id)).join(', ')}`);
   const items = values.limit ? selected.slice(0, Number(values.limit)) : selected;
-  const runId = newRunId(bench === 'single_turn.jsonl' ? configId : `${configId}-${bench.replace(/\.jsonl$/, '')}`);
+  const benchPart = bench === 'single_turn.jsonl' ? '' : `-${bench.replace(/\.jsonl$/, '')}`;
+  const runId = newRunId(`${configId}${benchPart}-${model}`);
   const outPath = repoPath('results', 'single_turn', `${runId}.jsonl`);
-  const judge = makeComplete(judgeModel);
-  const evaluatorCritic = makeModelCritic(judgeModel);
   const scored: ScoredRow[] = [];
+  const scoredUsage: UsageByStage[] = [];
+  const failedUsage: UsageByStage[] = [];
   let infrastructureFailures = 0;
   let warningCount = 0;
 
   for (const item of items) {
     let hits: RetrievalHit[] = [];
-    const base = createEvalDeps({ model, classId });
+    // One meter per item: system stages (generate, critic) and evaluation stages (judge, evalCritic).
+    const meter = new UsageMeter({ retries: EVAL_RETRIES, log: (message) => console.error(`${item.id}: ${message}`) });
+    const judge = makeComplete(judgeModel, meter.hooks);
+    const evaluatorCritic = makeModelCritic(judgeModel, meter.hooks, 'evalCritic');
+    const base = createEvalDeps({ model, classId, hooks: meter.hooks });
     const deps = { ...base, retrieve: async (request: Parameters<typeof base.retrieve>[0]) => (hits = await base.retrieve(request)) };
     const started = performance.now();
     try {
@@ -82,7 +91,8 @@ async function main() {
       const failure = retrievalFailure(result.steps);
       if (failure) {
         infrastructureFailures += 1;
-        appendJsonl(outPath, { runId, itemId: item.id, config: configId, model, error: `retrieval failed: ${failure}`, infrastructure: true });
+        failedUsage.push(meter.snapshot());
+        appendJsonl(outPath, { runId, itemId: item.id, config: configId, model, error: `retrieval failed: ${failure}`, infrastructure: true, tokens: meter.snapshot() });
         console.error(`${item.id}: RETRIEVAL FAILED (excluded) ${failure}`);
         continue;
       }
@@ -90,7 +100,7 @@ async function main() {
       const cited = citedIndices(result.reply);
       const verdict =
         item.type === 'in_scope' && item.gold_answer
-          ? await judgeCorrectness({ question: item.question, goldAnswer: item.gold_answer, answer: result.reply }, (p) => judge(p, { json: true }))
+          ? await judgeCorrectness({ question: item.question, goldAnswer: item.gold_answer, answer: result.reply }, (p) => judge(p, { json: true, stage: 'judge' }))
           : null;
       const evaluation =
         result.excerpts.length > 0
@@ -107,27 +117,36 @@ async function main() {
         latencyTotalMs,
       };
       scored.push(row);
+      const tokens = meter.snapshot();
+      scoredUsage.push(tokens);
       appendJsonl(outPath, {
         runId, itemId: item.id, config: configId, model, ...row,
         judgeReason: verdict?.reason ?? null, outOfRangeCitations: outOfRangeCitations(cited, hits),
         memoryChars: result.memoryChars, reply: result.reply, action: result.action,
         retrieved: hits.map((h) => ({ fileName: h.fileName, page: h.pageNumber, score: h.score, conceptIds: h.conceptIds ?? [] })),
-        critic: result.critic, latencyMs: result.latencyMs, warnings: result.warnings,
+        // Same order as `retrieved`; index is the [n] the reply cites.
+        excerpts: result.excerpts.map((e) => ({ index: e.index, page: e.pageNumber, startSeconds: e.startSeconds, text: e.text })),
+        critic: result.critic, evaluatorVerdict: evaluation, latencyMs: result.latencyMs, warnings: result.warnings, tokens,
       });
       console.log(`${item.id}: judge=${row.judge ?? '-'} abst=${row.abstentionCorrect} ${latencyTotalMs}ms`);
     } catch (error) {
-      appendJsonl(outPath, { runId, itemId: item.id, config: configId, model, error: error instanceof Error ? error.message : String(error) });
+      failedUsage.push(meter.snapshot());
+      appendJsonl(outPath, { runId, itemId: item.id, config: configId, model, error: error instanceof Error ? error.message : String(error), tokens: meter.snapshot() });
       console.error(`${item.id}: ERROR ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
   const summary = {
-    runId, config: configId, configFlags: config, model, judgeModel, bench, items: items.length,
+    runId, config: configId, configFlags: config, model, modelId: resolvedModelId(model),
+    judgeModel, judgeModelId: resolvedModelId(judgeModel), bench, items: items.length,
     failed: items.length - scored.length, infrastructureFailures, warnings: warningCount,
     // Kept for comparability with result files written before the Critic was wired (those A3 files
     // have criticWired=false and are really A2). From here on both critics always run.
     criticWired: true, evaluatorCriticWired: true,
     ...summarize(scored),
+    // Tokens over scored items; calls spent on failed items are reported separately.
+    usage: summarizeUsage(scoredUsage),
+    ...(failedUsage.length ? { usageFailedItems: summarizeUsage(failedUsage) } : {}),
   };
   writeFileSync(repoPath('results', 'single_turn', `${runId}.summary.json`), `${JSON.stringify(summary, null, 2)}\n`);
   console.log(JSON.stringify(summary, null, 2));

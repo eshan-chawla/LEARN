@@ -33,10 +33,83 @@ export interface AskAiContent {
   parts: AskAiContentPart[];
 }
 
+/**
+ * Token usage of one model call, as the provider reports it. `outputTokens` is the visible answer;
+ * `thoughtsTokens` is thinking/reasoning output, which providers bill as output.
+ */
+export interface AskAiUsage {
+  promptTokens: number;
+  outputTokens: number;
+  thoughtsTokens: number;
+  totalTokens: number;
+  /** The provider's own charge for the call in USD, when it reports one (e.g. Featherless pay-as-you-go). */
+  costUsd?: number;
+}
+
 export interface AskAiModelResponse {
   text: string;
   functionCall?: AskAiFunctionCall;
   content?: AskAiContent;
+  /** Absent when the provider sent no usage block. */
+  usage?: AskAiUsage;
+}
+
+/** A provider HTTP error. `status` lets callers tell rate limits and outages from bad requests. */
+export class AskAiHttpError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'AskAiHttpError';
+  }
+}
+
+function count(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
+/** Gemini `usageMetadata`. candidatesTokenCount excludes thinking, which comes as thoughtsTokenCount. */
+export function parseGeminiUsage(metadata: unknown): AskAiUsage | undefined {
+  if (!metadata || typeof metadata !== 'object') return undefined;
+  const m = metadata as Record<string, unknown>;
+  const promptTokens = count(m.promptTokenCount);
+  const outputTokens = count(m.candidatesTokenCount);
+  const thoughtsTokens = count(m.thoughtsTokenCount);
+  return { promptTokens, outputTokens, thoughtsTokens, totalTokens: count(m.totalTokenCount) || promptTokens + outputTokens + thoughtsTokens };
+}
+
+/**
+ * OpenAI-style `usage`. completion_tokens includes any reasoning tokens, so they are split out to
+ * match the Gemini fields. `cost` is a Featherless extension (USD, omitted on subscription plans).
+ */
+export function parseOpenAiUsage(usage: unknown): AskAiUsage | undefined {
+  if (!usage || typeof usage !== 'object') return undefined;
+  const u = usage as Record<string, unknown>;
+  const details = (u.completion_tokens_details ?? {}) as Record<string, unknown>;
+  const promptTokens = count(u.prompt_tokens);
+  const completion = count(u.completion_tokens);
+  const thoughtsTokens = Math.min(count(details.reasoning_tokens), completion);
+  const parsed: AskAiUsage = {
+    promptTokens,
+    outputTokens: completion - thoughtsTokens,
+    thoughtsTokens,
+    totalTokens: count(u.total_tokens) || promptTokens + completion,
+  };
+  if (typeof u.cost === 'number' && Number.isFinite(u.cost)) parsed.costUsd = u.cost;
+  return parsed;
+}
+
+/**
+ * Removes reasoning that some open-weight models put inline as <think>…</think>. An unclosed
+ * <think> (output cut off mid-reasoning) leaves no answer.
+ */
+export function stripThinkBlocks(text: string): string {
+  const closed = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
+  const open = closed.search(/<think>/i);
+  return (open === -1 ? closed : closed.slice(0, open)).trim();
+}
+
+/** The provider's model id behind an app model id (the GLM slot points at GLM_MODEL_ID). */
+export function resolvedModelId(model: AskAiModel): string {
+  return getAskAiModelConfig(model).provider === 'glm' ? process.env.GLM_MODEL_ID || model : model;
 }
 
 export interface AskAiCallOptions {
@@ -134,12 +207,13 @@ async function callGemini(
             parts?: AskAiContentPart[];
           };
         }>;
+        usageMetadata?: unknown;
         error?: { message?: string };
       }
     | null;
 
   if (!response.ok) {
-    throw new Error(payload?.error?.message || 'Gemini request failed');
+    throw new AskAiHttpError(payload?.error?.message || 'Gemini request failed', response.status);
   }
 
   const answer = payload?.candidates?.[0]?.content?.parts
@@ -158,7 +232,7 @@ async function callGemini(
     throw new Error('Gemini returned an empty response');
   }
 
-  return { text: answer || '', functionCall, content };
+  return { text: answer || '', functionCall, content, usage: parseGeminiUsage(payload?.usageMetadata) };
 }
 
 interface OpenAiToolCall {
@@ -226,7 +300,9 @@ function parseToolArguments(raw: unknown): Record<string, unknown> {
 
 /**
  * GLM (open-weight) through an OpenAI-compatible chat-completions endpoint.
- * Configure GLM_API_KEY, GLM_MODEL_ID, and optionally GLM_BASE_URL.
+ * Configure GLM_API_KEY, GLM_MODEL_ID, and optionally GLM_BASE_URL. Any OpenAI-compatible host
+ * works (Z.ai, Featherless, ...). Set GLM_JSON_MODE=off for a host that rejects
+ * `response_format`; callers already parse JSON out of plain text.
  */
 async function callGlm(
   contents: AskAiContent[],
@@ -254,7 +330,7 @@ async function callGlm(
       temperature: options.temperature ?? DEFAULT_TEMPERATURE,
       top_p: 0.9,
       max_tokens: options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
-      ...(options.json ? { response_format: { type: 'json_object' } } : {}),
+      ...(options.json && process.env.GLM_JSON_MODE !== 'off' ? { response_format: { type: 'json_object' } } : {}),
       ...(tools.length > 0
         ? {
             tools: tools.map((tool) => ({
@@ -279,16 +355,17 @@ async function callGlm(
             tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: unknown } }>;
           };
         }>;
+        usage?: unknown;
         error?: { message?: string };
       }
     | null;
 
   if (!response.ok) {
-    throw new Error(payload?.error?.message || `GLM request failed (${response.status})`);
+    throw new AskAiHttpError(payload?.error?.message || `GLM request failed (${response.status})`, response.status);
   }
 
   const message = payload?.choices?.[0]?.message;
-  const answer = (message?.content || '').trim();
+  const answer = stripThinkBlocks(message?.content || '');
   const toolCall = message?.tool_calls?.find((call) => call.function?.name);
   const functionCall = toolCall?.function?.name
     ? {
@@ -306,14 +383,14 @@ async function callGlm(
   if (answer) parts.push({ text: answer });
   if (functionCall) parts.push({ functionCall });
 
-  return { text: answer, functionCall, content: { role: 'model', parts } };
+  return { text: answer, functionCall, content: { role: 'model', parts }, usage: parseOpenAiUsage(payload?.usage) };
 }
 
 export async function callAskAiModel(
   contents: AskAiContent[],
   model: AskAiModel,
   options: AskAiCallOptions = {}
-) {
+): Promise<AskAiModelResponse> {
   const provider = getAskAiModelConfig(model).provider;
 
   if (provider === 'glm') {
