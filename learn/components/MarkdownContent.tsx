@@ -35,6 +35,9 @@ const MARKDOWN_COMPONENTS: Components = {
   li: ({ children }) => (
     <li className="leading-6">{children}</li>
   ),
+  h1: ({ children }) => (
+    <h1 className="mb-2 mt-3 text-base font-semibold text-stone-900 first:mt-0">{children}</h1>
+  ),
   h2: ({ children }) => (
     <h2 className="mb-1 mt-3 text-sm font-semibold text-stone-800">{children}</h2>
   ),

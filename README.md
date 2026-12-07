@@ -52,7 +52,6 @@ These are product features. The paper's experiments still load the frozen graph 
 | [`modal/`](modal/) | Modal serverless functions: PDF ingestion, Whisper video transcription, embedding, hybrid retrieval, concept tagging, AI graph drafting and question generation |
 | [`analysis/`](analysis/) | Paper tables and vector figures from committed results (`python analysis/make_all.py`) |
 | [`qdrant/`](qdrant/) | Setup script for the shared `class_content_embeddings` vector collection |
-| [`docs/WORKPLAN.md`](docs/WORKPLAN.md) | Ownership of remaining work per team member |
 
 ## Getting Started
 
@@ -97,7 +96,7 @@ What the pilot showed:
 - **The policy loops on misconceptions.** On trajectories (next-action accuracy 0.65 for M0, 0.75 for M2), every condition fails to localize the planted prerequisite gap. The "refute the misconception first" rule fires every turn while the simulated student keeps restating it.
 - **A1 vs. A2 is not yet meaningful:** n = 7.
 
-Raw outputs: `results/`. Tables and figures: `paper/tables/`, `paper/figures/`. What's left: `docs/WORKPLAN.md`.
+Raw outputs: `results/`. Tables and figures: `paper/tables/`, `paper/figures/`.
 
 ## Tech Stack
 

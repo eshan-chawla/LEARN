@@ -7,3 +7,5 @@ qdrant/.env
 .DS_Store
 .venv/
 .pytest_cache/
+
+# main ignores docs/; this branch (docs/presentation-and-notes) is where docs/ is tracked.

@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { formatDate, getErrorMessage } from '@/lib/utils';
 import { ContentTab } from '@/components/class-content/ContentTab';
+import { NotesPane } from '@/components/viewer/NotesPane';
+import { useClassNote } from '@/hooks/useClassNote';
 import Link from 'next/link';
 
 interface Class {
@@ -16,14 +18,6 @@ interface Class {
   created_at: string;
   user_id: string;
   slug?: string | null;
-}
-
-interface Note {
-  id: string;
-  class_id: string;
-  user_id: string;
-  content: string | null;
-  updated_at: string;
 }
 
 type ClassRole = 'owner' | 'manager' | 'student';
@@ -69,10 +63,6 @@ export default function ClassPage() {
   const [loading, setLoading] = useState(true);
   const [classRole, setClassRole] = useState<ClassRole | null>(null);
 
-  const [currentNote, setCurrentNote] = useState<Note | null>(null);
-  const [noteContent, setNoteContent] = useState('');
-  const [savingNote, setSavingNote] = useState(false);
-  const [noteError, setNoteError] = useState<string | null>(null);
   const [members, setMembers] = useState<ClassMember[]>([]);
   const [membersLoading, setMembersLoading] = useState(false);
   const [memberEmail, setMemberEmail] = useState('');
@@ -86,13 +76,10 @@ export default function ClassPage() {
 
   const accessTokenRef = useRef<string | null>(null);
   const memberMenuRef = useRef<HTMLDivElement | null>(null);
-  const noteContentRef = useRef('');
-  const currentNoteContentRef = useRef('');
-  const classIdRef = useRef<string | null>(null);
-  const canUseNotesRef = useRef(false);
   const canEditClass = classRole === 'owner' || classRole === 'manager';
   const isOwner = classRole === 'owner';
   const canUseNotes = classRole !== null;
+  const note = useClassNote({ classId: classData?.id ?? null, userId: auth.user?.id ?? null, enabled: canUseNotes });
 
   useEffect(() => {
     if (!auth.loading && !auth.user) {
@@ -210,22 +197,6 @@ export default function ClassPage() {
   }, [classData, auth.user]);
 
   useEffect(() => {
-    noteContentRef.current = noteContent;
-  }, [noteContent]);
-
-  useEffect(() => {
-    currentNoteContentRef.current = currentNote?.content || '';
-  }, [currentNote]);
-
-  useEffect(() => {
-    classIdRef.current = classData?.id || null;
-  }, [classData]);
-
-  useEffect(() => {
-    canUseNotesRef.current = canUseNotes;
-  }, [canUseNotes]);
-
-  useEffect(() => {
     if (!memberMenu) return;
 
     const handlePointerDown = (event: MouseEvent) => {
@@ -265,43 +236,6 @@ export default function ClassPage() {
       document.removeEventListener('keydown', handleEscape);
     };
   }, [memberMenu]);
-
-  useEffect(() => {
-    const loadNote = async () => {
-      if (!classData || !auth.user || activeTab !== 'notes') return;
-
-      try {
-        const { data, error } = await supabase
-          .from('notes')
-          .select('*')
-          .eq('class_id', classData.id)
-          .eq('user_id', auth.user.id)
-          .maybeSingle();
-
-        if (error) throw error;
-
-        if (data) {
-          setCurrentNote(data as Note);
-          setNoteContent(data.content || '');
-          setNoteError(null);
-        } else {
-          setCurrentNote({
-            id: '',
-            class_id: classData.id,
-            user_id: auth.user.id,
-            content: '',
-            updated_at: new Date().toISOString(),
-          });
-          setNoteContent('');
-          setNoteError(null);
-        }
-      } catch (error) {
-        console.error('Error loading note:', error);
-      }
-    };
-
-    void loadNote();
-  }, [activeTab, classData, auth.user]);
 
   useEffect(() => {
     const loadMembers = async () => {
@@ -489,122 +423,11 @@ export default function ClassPage() {
     setTransferOwnershipError(null);
   };
 
-  const persistNote = async (content: string, options?: { background?: boolean }) => {
-    if (!classData || !auth.user) return true;
-
-    const payload = {
-      classId: classData.id,
-      content,
-    };
-
-    if (options?.background) {
-      const token = accessTokenRef.current;
-      if (!token) return false;
-
-      fetch('/api/notes/save', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-        keepalive: true,
-      }).catch((error) => {
-        console.error('Background note save error:', error);
-      });
-
-      return true;
-    }
-
-    setSavingNote(true);
-    setNoteError(null);
-
-    try {
-      const { data, error } = await supabase
-        .from('notes')
-        .upsert(
-          {
-            class_id: classData.id,
-            user_id: auth.user.id,
-            content,
-          },
-          {
-            onConflict: 'class_id,user_id',
-          }
-        )
-        .select()
-        .single();
-
-      if (error || !data) throw error || new Error('Failed to save note');
-
-      setCurrentNote(data as Note);
-      return true;
-    } catch (error) {
-      console.error('Error saving note:', error);
-      setNoteError(getErrorMessage(error, 'Failed to save note'));
-      return false;
-    } finally {
-      setSavingNote(false);
-    }
-  };
-
-  const savedNoteContent = currentNote?.content || '';
-  const hasUnsavedNoteChanges = canUseNotes && activeTab === 'notes' && noteContent !== savedNoteContent;
-
-  const handleTabChange = async (nextTab: TabType) => {
+  const handleTabChange = (nextTab: TabType) => {
     if (nextTab === activeTab) return;
-
-    if (activeTab === 'notes' && hasUnsavedNoteChanges) {
-      const saved = await persistNote(noteContent);
-      if (!saved) return;
-    }
-
+    // Notes autosave; leaving the tab just saves any edit still waiting for the debounce.
+    if (activeTab === 'notes' && note.hasUnsavedChanges) void note.save();
     setActiveTab(nextTab);
-  };
-
-  useEffect(() => {
-    const handlePageHide = (event?: PageTransitionEvent | Event) => {
-      if (event?.type === 'visibilitychange' && document.visibilityState !== 'hidden') {
-        return;
-      }
-
-      const currentClassId = classIdRef.current;
-      if (!currentClassId || !canUseNotesRef.current) return;
-
-      const latestContent = noteContentRef.current;
-      const savedContent = currentNoteContentRef.current;
-      if (latestContent === savedContent) return;
-
-      const token = accessTokenRef.current;
-      if (!token) return;
-
-      fetch('/api/notes/save', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          classId: currentClassId,
-          content: latestContent,
-        }),
-        keepalive: true,
-      }).catch((error) => {
-        console.error('Background note save error:', error);
-      });
-    };
-
-    window.addEventListener('pagehide', handlePageHide);
-    document.addEventListener('visibilitychange', handlePageHide);
-
-    return () => {
-      window.removeEventListener('pagehide', handlePageHide);
-      document.removeEventListener('visibilitychange', handlePageHide);
-    };
-  }, []);
-
-  const handleSaveNote = async () => {
-    await persistNote(noteContent);
   };
 
   if (auth.loading || loading) {
@@ -673,7 +496,7 @@ export default function ClassPage() {
           <div className="border-b border-stone-200/80 px-6 py-4">
             <nav className="flex flex-wrap gap-2" aria-label="Tabs">
               <button
-                onClick={() => void handleTabChange('content')}
+                onClick={() => handleTabChange('content')}
                 className={`rounded-full px-4 py-2.5 font-medium text-sm transition-colors ${activeTab === 'content'
                   ? 'bg-slate-950 text-white'
                   : 'text-stone-600 hover:bg-stone-100 hover:text-slate-900'
@@ -687,7 +510,7 @@ export default function ClassPage() {
                 </div>
               </button>
               <button
-                onClick={() => void handleTabChange('notes')}
+                onClick={() => handleTabChange('notes')}
                 className={`rounded-full px-4 py-2.5 font-medium text-sm transition-colors ${activeTab === 'notes'
                   ? 'bg-slate-950 text-white'
                   : 'text-stone-600 hover:bg-stone-100 hover:text-slate-900'
@@ -702,7 +525,7 @@ export default function ClassPage() {
               </button>
               {canEditClass && (
                 <button
-                  onClick={() => void handleTabChange('students')}
+                  onClick={() => handleTabChange('students')}
                   className={`rounded-full px-4 py-2.5 font-medium text-sm transition-colors ${activeTab === 'students'
                     ? 'bg-slate-950 text-white'
                     : 'text-stone-600 hover:bg-stone-100 hover:text-slate-900'
@@ -729,40 +552,26 @@ export default function ClassPage() {
 
             {activeTab === 'notes' && (
               <div>
-                <div className="flex justify-between items-center mb-6">
-                  <div>
-                    <h3 className="text-lg font-semibold text-slate-950">My Notes</h3>
-                    <p className="text-sm text-stone-500">Markdown supported.</p>
-                  </div>
-                  {canUseNotes && (
-                    <button
-                      onClick={() => void handleSaveNote()}
-                      disabled={savingNote}
-                      className="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {savingNote ? 'Saving...' : 'Save'}
-                    </button>
-                  )}
-                </div>
-                {noteError && (
-                  <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                    {noteError}
-                  </div>
-                )}
-                <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white/90">
-                  <textarea
-                    value={noteContent}
-                    onChange={(e) => canUseNotes && setNoteContent(e.target.value)}
-                    readOnly={!canUseNotes}
-                    placeholder={canUseNotes ? 'Write your markdown notes here...' : 'Notes are unavailable for your access level'}
-                    className="h-96 w-full resize-none bg-transparent px-5 py-4 text-[15px] leading-7 text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 read-only:bg-stone-50/70"
-                  />
-                </div>
-                {currentNote && currentNote.updated_at && (
-                  <p className="mt-2 text-xs text-stone-500">
-                    Last updated: {new Date(currentNote.updated_at).toLocaleString()}
+                <div className="mb-4">
+                  <h3 className="text-lg font-semibold text-slate-950">My Notes</h3>
+                  <p className="text-sm text-stone-500">
+                    Private markdown notes for this class. They’re also open beside any PDF or video with the Notes button.
                   </p>
-                )}
+                </div>
+                <NotesPane
+                  variant="page"
+                  value={note.value}
+                  onChange={note.setValue}
+                  ready={note.ready}
+                  loading={note.loading}
+                  loadError={note.loadError}
+                  status={note.status}
+                  saveError={note.saveError}
+                  hasUnsavedChanges={note.hasUnsavedChanges}
+                  updatedAt={note.updatedAt}
+                  onSaveNow={() => void note.save()}
+                  readOnly={!canUseNotes}
+                />
               </div>
             )}
 
