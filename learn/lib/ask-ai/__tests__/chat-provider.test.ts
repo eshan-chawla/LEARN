@@ -150,9 +150,12 @@ describe('token usage', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
       candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }],
       usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 7, thoughtsTokenCount: 20, totalTokenCount: 77 },
+      modelVersion: 'gemini-3.5-flash-lite',
     }), { status: 200 })));
     const result = await callAskAiModel([{ role: 'user', parts: [{ text: 'hi' }] }], 'gemini-2.5-flash', { json: true });
     expect(result.usage).toEqual({ promptTokens: 50, outputTokens: 7, thoughtsTokens: 20, totalTokens: 77 });
+    // A deprecated id answered by its replacement model.
+    expect(result.servedModel).toBe('gemini-3.5-flash-lite');
     vi.unstubAllGlobals();
   });
 
@@ -199,9 +202,11 @@ describe('OpenAI-compatible hosts (Featherless etc.)', () => {
     vi.stubGlobal('fetch', okResponse({
       choices: [{ message: { content: '<think>plan</think>{"reply":"ok"}' } }],
       usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120, cost: 0.0001 },
+      model: 'org/open-model-70b-instruct',
     }));
     const result = await callAskAiModel([{ role: 'user', parts: [{ text: 'hi' }] }], 'glm-flash', { json: true });
     expect(result.text).toBe('{"reply":"ok"}');
+    expect(result.servedModel).toBe('org/open-model-70b-instruct');
     expect(result.usage).toEqual({ promptTokens: 100, outputTokens: 20, thoughtsTokens: 0, totalTokens: 120, costUsd: 0.0001 });
   });
 

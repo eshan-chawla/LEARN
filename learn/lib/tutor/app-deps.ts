@@ -10,8 +10,8 @@ import type { CompleteOptions, TutorDeps } from '@/lib/tutor/pipeline';
  * tokens per pipeline stage and to ride out rate limits during long runs.
  */
 export interface ModelCallHooks {
-  /** After each successful call: the stage that made it and the provider's usage block. */
-  onUsage?: (stage: string, usage: AskAiUsage | undefined) => void;
+  /** After each successful call: the stage that made it, the provider's usage block and the model it reports serving. */
+  onUsage?: (stage: string, usage: AskAiUsage | undefined, servedModel?: string) => void;
   /** Before each retry. */
   onRetry?: (stage: string, attempt: number, error: unknown) => void;
   /** Extra attempts after a rate limit (429), server error (5xx), timeout or network failure. Default 0. */
@@ -45,7 +45,7 @@ export function makeComplete(model: AskAiModel, hooks: ModelCallHooks = {}) {
           // truncated JSON reply loses the closing brace.
           maxOutputTokens: 4096,
         });
-        hooks.onUsage?.(stage, response.usage);
+        hooks.onUsage?.(stage, response.usage, response.servedModel);
         return response.text;
       } catch (error) {
         if (attempt >= retries || !isTransientModelError(error)) throw error;

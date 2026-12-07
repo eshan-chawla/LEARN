@@ -52,6 +52,11 @@ export interface AskAiModelResponse {
   content?: AskAiContent;
   /** Absent when the provider sent no usage block. */
   usage?: AskAiUsage;
+  /**
+   * The model the provider reports answering (Gemini `modelVersion`, OpenAI-style `model`). It
+   * can differ from the one requested: Google routes deprecated ids to replacement models.
+   */
+  servedModel?: string;
 }
 
 /** A provider HTTP error. `status` lets callers tell rate limits and outages from bad requests. */
@@ -208,6 +213,7 @@ async function callGemini(
           };
         }>;
         usageMetadata?: unknown;
+        modelVersion?: string;
         error?: { message?: string };
       }
     | null;
@@ -232,7 +238,7 @@ async function callGemini(
     throw new Error('Gemini returned an empty response');
   }
 
-  return { text: answer || '', functionCall, content, usage: parseGeminiUsage(payload?.usageMetadata) };
+  return { text: answer || '', functionCall, content, usage: parseGeminiUsage(payload?.usageMetadata), servedModel: payload?.modelVersion };
 }
 
 interface OpenAiToolCall {
@@ -356,6 +362,7 @@ async function callGlm(
           };
         }>;
         usage?: unknown;
+        model?: string;
         error?: { message?: string };
       }
     | null;
@@ -383,7 +390,7 @@ async function callGlm(
   if (answer) parts.push({ text: answer });
   if (functionCall) parts.push({ functionCall });
 
-  return { text: answer, functionCall, content: { role: 'model', parts }, usage: parseOpenAiUsage(payload?.usage) };
+  return { text: answer, functionCall, content: { role: 'model', parts }, usage: parseOpenAiUsage(payload?.usage), servedModel: payload?.model };
 }
 
 export async function callAskAiModel(

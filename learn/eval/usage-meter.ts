@@ -15,6 +15,8 @@ export interface StageUsage {
   /** Calls that reported a charge (costUsd is complete only when this equals calls). */
   callsWithCost: number;
   retries: number;
+  /** Calls per model the provider reported serving them ('unreported' when it named none). */
+  servedModels: Record<string, number>;
 }
 
 export type UsageByStage = Record<string, StageUsage>;
@@ -23,7 +25,7 @@ export type UsageByStage = Record<string, StageUsage>;
 export const EVALUATION_STAGES: ReadonlySet<string> = new Set(['judge', 'evalCritic', 'student']);
 
 export function emptyUsage(): StageUsage {
-  return { calls: 0, callsWithoutUsage: 0, promptTokens: 0, outputTokens: 0, thoughtsTokens: 0, totalTokens: 0, costUsd: null, callsWithCost: 0, retries: 0 };
+  return { calls: 0, callsWithoutUsage: 0, promptTokens: 0, outputTokens: 0, thoughtsTokens: 0, totalTokens: 0, costUsd: null, callsWithCost: 0, retries: 0, servedModels: {} };
 }
 
 function addInto(into: StageUsage, from: StageUsage): StageUsage {
@@ -36,6 +38,8 @@ function addInto(into: StageUsage, from: StageUsage): StageUsage {
   if (from.costUsd !== null) into.costUsd = (into.costUsd ?? 0) + from.costUsd;
   into.callsWithCost += from.callsWithCost;
   into.retries += from.retries;
+  // Rows written before served models were logged have no field.
+  for (const [model, calls] of Object.entries(from.servedModels ?? {})) into.servedModels[model] = (into.servedModels[model] ?? 0) + calls;
   return into;
 }
 
@@ -51,7 +55,7 @@ export class UsageMeter {
     this.hooks = {
       retries: options.retries,
       retryBaseMs: options.retryBaseMs,
-      onUsage: (stage, usage) => this.record(stage, usage),
+      onUsage: (stage, usage, servedModel) => this.record(stage, usage, servedModel),
       onRetry: (stage, attempt, error) => {
         this.stage(stage).retries += 1;
         options.log?.(`retry ${attempt} (${stage}): ${error instanceof Error ? error.message : String(error)}`);
@@ -64,9 +68,11 @@ export class UsageMeter {
     return this.stages[name];
   }
 
-  record(stage: string, usage: AskAiUsage | undefined): void {
+  record(stage: string, usage: AskAiUsage | undefined, servedModel?: string): void {
     const s = this.stage(stage);
     s.calls += 1;
+    const model = servedModel || 'unreported';
+    s.servedModels[model] = (s.servedModels[model] ?? 0) + 1;
     if (!usage) {
       s.callsWithoutUsage += 1;
       return;

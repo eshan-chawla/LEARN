@@ -20,6 +20,16 @@ describe('UsageMeter', () => {
     expect(meter.snapshot()).toEqual({});
   });
 
+  it('counts calls per served model, so a rerouted model id shows up', () => {
+    const meter = new UsageMeter();
+    meter.hooks.onUsage!('judge', usage(10, 1), 'gemini-3.5-flash-lite');
+    meter.hooks.onUsage!('judge', usage(10, 1), 'gemini-3.5-flash-lite');
+    meter.hooks.onUsage!('generate', usage(10, 1));
+    const summary = summarizeUsage([meter.snapshot()]);
+    expect(summary.evaluation.servedModels).toEqual({ 'gemini-3.5-flash-lite': 2 });
+    expect(summary.system.servedModels).toEqual({ unreported: 1 });
+  });
+
   it('snapshots are copies', () => {
     const meter = new UsageMeter();
     meter.record('generate', usage(1, 1));
@@ -32,9 +42,9 @@ describe('UsageMeter', () => {
 describe('summarizeUsage', () => {
   it('splits system stages from evaluation stages and averages per turn', () => {
     const summary = summarizeUsage([
-      { generate: { calls: 1, callsWithoutUsage: 0, promptTokens: 1000, outputTokens: 100, thoughtsTokens: 0, totalTokens: 1100, costUsd: null, callsWithCost: 0, retries: 0 },
-        judge: { calls: 1, callsWithoutUsage: 0, promptTokens: 400, outputTokens: 50, thoughtsTokens: 0, totalTokens: 450, costUsd: null, callsWithCost: 0, retries: 0 } },
-      { generate: { calls: 1, callsWithoutUsage: 0, promptTokens: 800, outputTokens: 100, thoughtsTokens: 0, totalTokens: 900, costUsd: null, callsWithCost: 0, retries: 0 } },
+      { generate: { calls: 1, callsWithoutUsage: 0, promptTokens: 1000, outputTokens: 100, thoughtsTokens: 0, totalTokens: 1100, costUsd: null, callsWithCost: 0, retries: 0, servedModels: {} },
+        judge: { calls: 1, callsWithoutUsage: 0, promptTokens: 400, outputTokens: 50, thoughtsTokens: 0, totalTokens: 450, costUsd: null, callsWithCost: 0, retries: 0, servedModels: {} } },
+      { generate: { calls: 1, callsWithoutUsage: 0, promptTokens: 800, outputTokens: 100, thoughtsTokens: 0, totalTokens: 900, costUsd: null, callsWithCost: 0, retries: 0, servedModels: {} } },
     ]);
     expect(summary.turns).toBe(2);
     expect(summary.system.totalTokens).toBe(2000);
