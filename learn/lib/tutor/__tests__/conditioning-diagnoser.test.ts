@@ -178,6 +178,17 @@ describe('replies to a prerequisite probe', () => {
     expect(result).toMatchObject({ targetConceptId: 'vanishing_gradients', turnKind: 'question', struggling: false });
   });
 
+  it('restores the target for a non-answer the diagnoser gave no target', () => {
+    const result = applyProbeReply(llm({ targetConceptId: null }), { pendingProbe: probe, studentMessage: dontKnow });
+    expect(result).toMatchObject({ targetConceptId: 'backprop', struggling: true });
+    expect(result.observations[0]).toMatchObject({ conceptId: 'chain_rule', correct: false });
+  });
+
+  it('leaves an off-topic message alone even while a probe is pending', () => {
+    const offTopic = llm({ targetConceptId: null, turnKind: 'question' });
+    expect(applyProbeReply(offTopic, { pendingProbe: probe, studentMessage: 'When are the project presentations scheduled?' })).toEqual(offTopic);
+  });
+
   it('does nothing for other kinds of check questions or for probes stored before Dec 8', () => {
     const formative = { conceptId: 'chain_rule', misconceptionId: null, kind: 'formative_question' as const };
     expect(applyProbeReply(llm(), { pendingProbe: formative, studentMessage: dontKnow })).toEqual(llm());

@@ -216,9 +216,11 @@ export const NON_ANSWER_CONFIDENCE = 0.7;
  *     gap: it records (X, correct=false, κ=0.7), since the diagnoser grades answers and returns
  *     nothing for a non-answer. A graded observation from the diagnoser on X wins: correct=true is
  *     kept, correct=false is not counted twice;
- *   - if the diagnoser targeted X or nothing, the target goes back to the concept being worked on,
- *     and the turn stays a struggling attempt so the policy keeps localizing the gap.
- * A reply that moves to another concept (a new question) is left as the diagnoser read it.
+ *   - if the diagnoser targeted X (or nothing, for a declared non-answer), the target goes back to
+ *     the concept being worked on, and the turn stays a struggling attempt so the policy keeps
+ *     localizing the gap.
+ * A reply that moves to another concept, or an off-topic message with no target ("When are the
+ * presentations?"), is left as the diagnoser read it.
  */
 export function applyProbeReply(
   diagnosis: DiagnosisResult,
@@ -228,15 +230,18 @@ export function applyProbeReply(
   if (!probe || probe.kind !== 'probe_prerequisite') return diagnosis;
   const probed = probe.conceptId;
 
+  const nonAnswer = isDeclaredNonAnswer(context.studentMessage);
   let observations = diagnosis.observations;
-  if (isDeclaredNonAnswer(context.studentMessage) && !observations.some((o) => o.conceptId === probed && o.correct !== null)) {
+  if (nonAnswer && !observations.some((o) => o.conceptId === probed && o.correct !== null)) {
     const ungraded = observations.findIndex((o) => o.conceptId === probed);
     observations = ungraded === -1
       ? [...observations, { conceptId: probed, correct: false, misconceptionId: null, probeOfMisconceptionId: null, confidence: NON_ANSWER_CONFIDENCE }]
       : observations.map((o, i) => (i === ungraded ? { ...o, correct: false, confidence: NON_ANSWER_CONFIDENCE } : o));
   }
 
-  const continuesSearch = probe.targetConceptId !== undefined && (diagnosis.targetConceptId === null || diagnosis.targetConceptId === probed);
+  const continuesSearch =
+    probe.targetConceptId !== undefined &&
+    (diagnosis.targetConceptId === probed || (diagnosis.targetConceptId === null && nonAnswer));
   if (!continuesSearch) return { ...diagnosis, observations };
   return { ...diagnosis, targetConceptId: probe.targetConceptId!, turnKind: 'attempt', struggling: true, observations };
 }
