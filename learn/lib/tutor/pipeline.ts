@@ -2,7 +2,7 @@ import type { RetrievalHit } from '@/lib/retrieval/types';
 import type { ConceptGraph } from '@/lib/tutor/concept-graph';
 import { buildConditionedQuery, rerankByConcepts, summarizeStateForPrompt } from '@/lib/tutor/conditioning';
 import { ABSTAIN_MESSAGE, type CitedExcerpt, type CriticVerdict, type CritiqueFn } from '@/lib/tutor/critic-types';
-import { diagnoseTurn, type DiagnosisResult } from '@/lib/tutor/diagnoser';
+import { applyProbeReply, diagnoseTurn, type DiagnosisResult, type PendingProbe } from '@/lib/tutor/diagnoser';
 import { applyTurn, createInitialState } from '@/lib/tutor/learner-state';
 import {
   buildSummaryPrompt,
@@ -18,6 +18,7 @@ import { buildTutorPrompt, parseTutorReply, toCitedExcerpts } from '@/lib/tutor/
 import type { LearnerState, TutorThresholds } from '@/lib/tutor/types';
 
 export type { ChatTurn } from '@/lib/tutor/memory';
+export type { PendingProbe } from '@/lib/tutor/diagnoser';
 
 /**
  * One tutor turn, headless. The app route and the eval runners both call this, so the paper
@@ -36,11 +37,6 @@ export interface TutorConfig {
   retrievalLimit?: number;
   memoryCharBudget?: number;
   thresholds?: TutorThresholds;
-}
-
-export interface PendingProbe {
-  conceptId: string;
-  misconceptionId: string | null;
 }
 
 export interface TutorSession {
@@ -95,12 +91,14 @@ export function createSession(graph: ConceptGraph): TutorSession {
 /** The check question this turn's reply ends with, so the next answer can be graded against it. */
 export function pendingProbeFor(decision: PolicyDecision): PendingProbe | null {
   const { primary, followUp } = decision;
-  if (primary.type === 'probe_prerequisite') return { conceptId: primary.prerequisiteId, misconceptionId: null };
-  if (primary.type === 'remediate_misconception') {
-    return { conceptId: primary.conceptId, misconceptionId: primary.misconceptionId };
+  if (primary.type === 'probe_prerequisite') {
+    return { conceptId: primary.prerequisiteId, misconceptionId: null, kind: 'probe_prerequisite', targetConceptId: primary.conceptId };
   }
-  if (primary.type === 'formative_question') return { conceptId: primary.conceptId, misconceptionId: null };
-  if (followUp?.type === 'formative_question') return { conceptId: followUp.conceptId, misconceptionId: null };
+  if (primary.type === 'remediate_misconception') {
+    return { conceptId: primary.conceptId, misconceptionId: primary.misconceptionId, kind: 'remediate_misconception' };
+  }
+  if (primary.type === 'formative_question') return { conceptId: primary.conceptId, misconceptionId: null, kind: 'formative_question' };
+  if (followUp?.type === 'formative_question') return { conceptId: followUp.conceptId, misconceptionId: null, kind: 'formative_question' };
   return null;
 }
 
@@ -149,6 +147,9 @@ export async function runTutorTurn(
         })
       )
     );
+    // In code, not in the prompt: a reply to a prerequisite probe keeps the original target, and a
+    // declared "I don't know" counts as evidence of the gap, even if the diagnoser call failed.
+    diagnosis = applyProbeReply(diagnosis, { pendingProbe: session.pendingProbe, studentMessage });
     warnings.push(...diagnosis.warnings);
     if (diagnosis.observations.length > 0) state = applyTurn(state, graph, diagnosis.observations);
     steps.push({

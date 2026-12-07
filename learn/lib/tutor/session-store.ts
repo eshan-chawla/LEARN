@@ -69,11 +69,15 @@ function restoreSession(stored: StoredLearnerState | null, graph: ConceptGraph):
   const probe = context.pendingProbe;
   const probeValid =
     probe && graph.has(probe.conceptId) && (!probe.misconceptionId || graph.getMisconception(probe.misconceptionId));
+  // Probes stored before Dec 8, 2026 have no kind/targetConceptId; a target no longer in the graph is dropped.
+  const pendingProbe = probeValid
+    ? { ...probe, targetConceptId: probe.targetConceptId && graph.has(probe.targetConceptId) ? probe.targetConceptId : undefined }
+    : null;
   return {
     state: reconcileState(stored.state, graph),
     history: Array.isArray(context.history) ? context.history : [],
     summary: context.summary ?? null,
-    pendingProbe: probeValid ? probe : null,
+    pendingProbe,
   };
 }
 

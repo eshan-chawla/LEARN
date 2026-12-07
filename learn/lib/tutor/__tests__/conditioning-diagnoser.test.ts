@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { buildConditionedQuery, rerankByConcepts, summarizeStateForPrompt } from '@/lib/tutor/conditioning';
-import { buildDiagnoserPrompt, diagnoseTurn, parseDiagnosis } from '@/lib/tutor/diagnoser';
+import {
+  applyProbeReply,
+  buildDiagnoserPrompt,
+  diagnoseTurn,
+  isDeclaredNonAnswer,
+  NON_ANSWER_CONFIDENCE,
+  parseDiagnosis,
+  type DiagnosisResult,
+} from '@/lib/tutor/diagnoser';
 import { applyTurn, createInitialState } from '@/lib/tutor/learner-state';
 import { miniGraph } from '@/lib/tutor/__tests__/fixtures';
 
@@ -112,5 +120,68 @@ describe('diagnoser parsing', () => {
     });
     expect(prompt).toContain('backprop.M1: gradients flow forward');
     expect(prompt).toContain('designed to detect misconception backprop.M1');
+  });
+});
+
+describe('replies to a prerequisite probe', () => {
+  const probe = { conceptId: 'chain_rule', misconceptionId: null, kind: 'probe_prerequisite' as const, targetConceptId: 'backprop' };
+  const dontKnow = "Honestly I'm not sure. I never really understood Chain rule, so I'd just be guessing.";
+  /** What the diagnoser LLM returned for such replies in the Dec 3 run: target moved, no observation. */
+  const llm = (patch: Partial<DiagnosisResult> = {}): DiagnosisResult => ({
+    targetConceptId: 'chain_rule', turnKind: 'other', struggling: false, observations: [], warnings: [], ...patch,
+  });
+
+  it('recognizes declared non-answers but not hedged attempts', () => {
+    expect(isDeclaredNonAnswer(dontKnow)).toBe(true);
+    expect(isDeclaredNonAnswer("I don't know what a Jacobian is")).toBe(true);
+    expect(isDeclaredNonAnswer('No idea, sorry.')).toBe(true);
+    expect(isDeclaredNonAnswer('um, I think you multiply the derivatives? not sure')).toBe(false);
+    expect(isDeclaredNonAnswer("I'm comfortable with Chain rule; we covered it.")).toBe(false);
+  });
+
+  it('records "I don\'t know" as a wrong answer on the probed concept and restores the target', () => {
+    const result = applyProbeReply(llm(), { pendingProbe: probe, studentMessage: dontKnow });
+    expect(result.observations).toEqual([
+      { conceptId: 'chain_rule', correct: false, misconceptionId: null, probeOfMisconceptionId: null, confidence: NON_ANSWER_CONFIDENCE },
+    ]);
+    expect(result).toMatchObject({ targetConceptId: 'backprop', turnKind: 'attempt', struggling: true });
+  });
+
+  it('turns an ungraded mention of the probed concept into the wrong answer, keeping its misconception', () => {
+    const result = applyProbeReply(
+      llm({ observations: [{ conceptId: 'chain_rule', correct: null, misconceptionId: null, confidence: 0.4 }] }),
+      { pendingProbe: probe, studentMessage: dontKnow }
+    );
+    expect(result.observations).toHaveLength(1);
+    expect(result.observations[0]).toMatchObject({ conceptId: 'chain_rule', correct: false, confidence: NON_ANSWER_CONFIDENCE });
+  });
+
+  it('does not double-count a wrong answer the diagnoser already graded', () => {
+    const graded = { conceptId: 'chain_rule', correct: false, misconceptionId: null, confidence: 0.9 };
+    const result = applyProbeReply(llm({ observations: [graded] }), { pendingProbe: probe, studentMessage: dontKnow });
+    expect(result.observations).toEqual([graded]);
+  });
+
+  it('keeps a correct answer and still continues the gap search for the original target', () => {
+    const correct = { conceptId: 'chain_rule', correct: true, misconceptionId: null, confidence: 0.9 };
+    const result = applyProbeReply(llm({ turnKind: 'attempt', observations: [correct] }), {
+      pendingProbe: probe, studentMessage: "I'm comfortable with Chain rule; it multiplies the derivatives along the composition.",
+    });
+    expect(result.observations).toEqual([correct]);
+    expect(result).toMatchObject({ targetConceptId: 'backprop', struggling: true });
+  });
+
+  it('leaves the target alone when the student moves to another concept', () => {
+    const result = applyProbeReply(llm({ targetConceptId: 'vanishing_gradients', turnKind: 'question' }), {
+      pendingProbe: probe, studentMessage: 'Actually, what are vanishing gradients?',
+    });
+    expect(result).toMatchObject({ targetConceptId: 'vanishing_gradients', turnKind: 'question', struggling: false });
+  });
+
+  it('does nothing for other kinds of check questions or for probes stored before Dec 8', () => {
+    const formative = { conceptId: 'chain_rule', misconceptionId: null, kind: 'formative_question' as const };
+    expect(applyProbeReply(llm(), { pendingProbe: formative, studentMessage: dontKnow })).toEqual(llm());
+    expect(applyProbeReply(llm(), { pendingProbe: { conceptId: 'chain_rule', misconceptionId: null }, studentMessage: dontKnow })).toEqual(llm());
+    expect(applyProbeReply(llm(), { pendingProbe: null, studentMessage: dontKnow })).toEqual(llm());
   });
 });

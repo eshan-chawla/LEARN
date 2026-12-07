@@ -77,7 +77,7 @@ describe('runTutorTurn — structured memory', () => {
     expect(result.session.state.concepts.chain_rule.mastery).toBeLessThan(session.state.concepts.chain_rule.mastery);
     expect(result.actionSource).toBe('policy');
     expect(result.action).toMatchObject({ type: 'probe_prerequisite', prerequisiteId: 'derivatives' });
-    expect(result.session.pendingProbe).toEqual({ conceptId: 'derivatives', misconceptionId: null });
+    expect(result.session.pendingProbe).toEqual({ conceptId: 'derivatives', misconceptionId: null, kind: 'probe_prerequisite', targetConceptId: 'chain_rule' });
     expect(result.decision?.rationale.length).toBeGreaterThan(0);
     expect(result.session.history.slice(-2)).toEqual([
       { role: 'student', content: "f'(g(x))?" },
@@ -100,7 +100,7 @@ describe('runTutorTurn — structured memory', () => {
     );
 
     expect(result.action).toEqual({ type: 'remediate_misconception', conceptId: 'backprop', misconceptionId: 'backprop.M1' });
-    expect(result.session.pendingProbe).toEqual({ conceptId: 'backprop', misconceptionId: 'backprop.M1' });
+    expect(result.session.pendingProbe).toEqual({ conceptId: 'backprop', misconceptionId: 'backprop.M1', kind: 'remediate_misconception' });
     const generatorPrompt = prompts.find((p) => p.kind === 'generate')!.prompt;
     expect(generatorPrompt).toContain('In which direction are gradients propagated');
   });
@@ -301,5 +301,49 @@ describe('review fixes: pipeline', () => {
     expect(prompts[0].prompt).toContain('PROBE: what is dL/dw?');
     expect(result.memoryChars).toBeGreaterThan(0);
     expect(result.memoryChars).toBeLessThanOrEqual(300);
+  });
+});
+
+describe('runTutorTurn — gap search across probe replies (Dec 3 regression)', () => {
+  // Hidden truth: the student lacks chain_rule and knows the other prerequisites of backprop.
+  const known = new Set(['derivatives', 'gradient_descent', 'matrix_multiplication']);
+
+  /**
+   * Behaves like the diagnoser LLM did in the Dec 3 run: it targets whatever the tutor just
+   * probed, grades "I'm comfortable with X" as correct, and returns no observation for
+   * "I never really understood X".
+   */
+  const complete = vi.fn(async (prompt: string) => {
+    if (prompt.includes(DIAGNOSER_MARKER)) {
+      const probed = prompt.match(/check question on ([a-z_]+)/)?.[1] ?? null;
+      const student = prompt.slice(prompt.lastIndexOf('Student message:'));
+      const observations = probed && student.includes('comfortable with')
+        ? [{ concept_id: probed, correct: true, misconception_id: null, confidence: 0.9 }]
+        : [];
+      return JSON.stringify({ target_concept_id: probed ?? 'backprop', turn_kind: probed ? 'attempt' : 'question', struggling: !probed, observations });
+    }
+    return JSON.stringify({ action: { type: 'answer', concept_id: null }, reply: 'Tutor reply.' });
+  });
+
+  it('localizes and remediates the missing prerequisite without remediating known ones', async () => {
+    let session = createSession(graph);
+    let message = "I don't get why backprop multiplies all these gradients.";
+    const moves: string[] = [];
+    for (let turn = 0; turn < 10; turn += 1) {
+      const result = await runTutorTurn({ classId: 'class-1', graph, session, studentMessage: message }, { rag: 'none', critic: false, memory: 'structured' }, { complete, retrieve: async () => [] });
+      session = result.session;
+      const action = result.action!;
+      moves.push(action.type === 'probe_prerequisite' || action.type === 'remediate_prerequisite' ? `${action.type}:${action.prerequisiteId}` : action.type);
+      if (action.type === 'remediate_prerequisite') break;
+      if (action.type !== 'probe_prerequisite') throw new Error(`Gap search stopped with ${action.type}: ${moves.join(', ')}`);
+      const name = graph.getConcept(action.prerequisiteId).name;
+      message = known.has(action.prerequisiteId)
+        ? `I'm comfortable with ${name}; we covered it.`
+        : `Honestly I'm not sure. I never really understood ${name}, so I'd just be guessing.`;
+    }
+    expect(moves.at(-1)).toBe('remediate_prerequisite:chain_rule');
+    expect(moves.filter((m) => m.startsWith('remediate_prerequisite'))).toEqual(['remediate_prerequisite:chain_rule']);
+    expect(session.state.concepts.chain_rule.observations).toBe(1);
+    expect(session.state.concepts.chain_rule.mastery).toBeLessThan(0.3);
   });
 });
