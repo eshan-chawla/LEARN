@@ -6,9 +6,13 @@ import {
   critiqueAnswer,
   decideAction,
   makeCritic,
+  markersIn,
+  matchSentence,
   parseCriticOutput,
+  segmentAnswer,
   toBool,
   toCitationList,
+  toSentenceNumber,
 } from '@/lib/tutor/critic';
 import type { CitedExcerpt, ClaimCheck } from '@/lib/tutor/critic-types';
 
@@ -333,5 +337,103 @@ describe('critiqueAnswer edge cases (handoff checklist)', () => {
       if (verdict.action === 'revise') expect(verdict.revisedAnswer?.length).toBeGreaterThan(0);
     }
     expect(actions).toEqual(new Set(['accept', 'revise', 'abstain']));
+  });
+});
+
+describe('segmentAnswer: citations attributed in code', () => {
+  const cites = (answer: string) => segmentAnswer(answer).map((s) => s.citations);
+
+  it('gives a sentence its own markers, else its paragraph\'s', () => {
+    const sentences = segmentAnswer('Q, K and V come from learned projections. They multiply the embeddings by WQ, WK and WV [1].');
+    expect(sentences.map((s) => s.index)).toEqual([1, 2]);
+    expect(sentences[0].text).toBe('Q, K and V come from learned projections.');
+    expect(sentences.map((s) => s.citations)).toEqual([[1], [1]]);
+  });
+
+  it('does not borrow markers across a blank line', () => {
+    expect(cites('Backprop applies the chain rule [1].\n\nIt was invented in 2015.')).toEqual([[1], []]);
+  });
+
+  it('keeps a marker written after the full stop with the sentence it follows', () => {
+    expect(cites('Backprop applies the chain rule. [2] Gradients flow backwards [1].')).toEqual([[2], [1]]);
+  });
+
+  it('reads [1, 2] and [1][3], and does not split on decimals', () => {
+    const sentences = segmentAnswer('A rate of 0.5 is common [1, 2]. Momentum helps [3][1].');
+    expect(sentences.map((s) => s.citations)).toEqual([[1, 2], [3, 1]]);
+    expect(sentences[0].text).toBe('A rate of 0.5 is common [1, 2].');
+  });
+
+  it('treats a list as part of its block', () => {
+    expect(cites('There are two passes [1]:\n- the forward pass\n- the backward pass [2]')).toEqual([[1], [1, 2], [2]]);
+  });
+
+  it('folds a stray marker line into the sentence before it', () => {
+    const sentences = segmentAnswer('Backprop applies the chain rule.\n[2]');
+    expect(sentences).toHaveLength(1);
+    expect(sentences[0].citations).toEqual([2]);
+  });
+
+  it('returns nothing for an empty answer, and markersIn matches eval parsing', () => {
+    expect(segmentAnswer('   ')).toEqual([]);
+    expect(markersIn('a [2] b [1, 3] c [2]')).toEqual([2, 1, 3]);
+  });
+});
+
+describe('claims take their sentence\'s citations', () => {
+  const ANSWER =
+    'Q, K and V come from learned projections. They multiply the embeddings by WQ, WK and WV [1].\n\nAttention was invented in 1990.';
+  const sentences = segmentAnswer(ANSWER);
+
+  it('reads the sentence number in several shapes', () => {
+    expect([3, '3', 'S3', ' s3 '].map(toSentenceNumber)).toEqual([3, 3, 3, 3]);
+    expect([0, -1, 1.5, 'x', null].map(toSentenceNumber)).toEqual([null, null, null, null, null]);
+  });
+
+  it('uses the sentence\'s citations even when the model listed none', () => {
+    const [claim] = checkClaims([{ claim: 'Q, K and V come from projections.', sentence: 1, supported: true, reason: '[1] says so.' }], EXCERPTS, [], sentences);
+    expect(claim).toEqual({ claim: 'Q, K and V come from projections.', citations: [1], supported: true, reason: '[1] says so.' });
+  });
+
+  it('ignores citations the model invents for a sentence that cites nothing', () => {
+    const [claim] = checkClaims([{ claim: 'Attention was invented in 1990.', sentence: 3, citations: [2], supported: true, reason: 'ok' }], EXCERPTS, [], sentences);
+    expect(claim.citations).toEqual([]);
+    expect(claim.supported).toBe(false);
+    expect(claim.reason).toMatch(/No citation/);
+  });
+
+  it('warns on an unknown sentence number and falls back to matching the claim\'s words', () => {
+    const warnings: string[] = [];
+    const [claim] = checkClaims([{ claim: 'They multiply embeddings by WQ, WK and WV.', sentence: 9, supported: true, reason: 'ok' }], EXCERPTS, warnings, sentences);
+    expect(claim.citations).toEqual([1]);
+    expect(claim.supported).toBe(true);
+    expect(warnings[0]).toMatch(/unknown sentence S9/);
+  });
+
+  it('matches by words only when most of the claim is in one sentence', () => {
+    expect(matchSentence('The embeddings are multiplied by WQ, WK and WV.', sentences)?.index).toBe(2);
+    expect(matchSentence('ReLU fixes vanishing gradients.', sentences)).toBeNull();
+  });
+
+  it('regression (Dec 3 A3 run): a paragraph cited once at its end is accepted', async () => {
+    const { complete, prompts } = mockComplete({
+      claims: [
+        { claim: 'Q, K and V come from learned projections.', sentence: 1, citations: [], supported: true, reason: '[1] describes the projections.' },
+        { claim: 'The embeddings are multiplied by WQ, WK and WV.', sentence: 2, citations: [], supported: true, reason: '[1] names the matrices.' },
+      ],
+      integrity_violation: false,
+      integrity_reason: null,
+      revised_answer: null,
+    });
+    const answer = 'Q, K and V come from learned projections. They multiply the embeddings by WQ, WK and WV [1].';
+    const verdict = await critiqueAnswer({ question: 'How are Q, K and V made?', answer, excerpts: EXCERPTS }, complete);
+    expect(prompts[0]).toContain('S1 (cites [1]): Q, K and V come from learned projections.');
+    expect(prompts[0]).toContain('"sentence"');
+    expect(verdict.claims.map((c) => c.citations)).toEqual([[1], [1]]);
+    expect(verdict.action).toBe('accept');
+  });
+
+  it('shows the model which sentences cite nothing', () => {
+    expect(buildCriticPrompt({ question: 'q', answer: ANSWER, excerpts: EXCERPTS })).toContain('S3 (cites nothing): Attention was invented in 1990.');
   });
 });

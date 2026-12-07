@@ -3,9 +3,15 @@ import type { CitedExcerpt, ClaimCheck, CriticVerdict, CritiqueFn } from '@/lib/
 /**
  * Grounding & integrity Critic (J2).
  *
- * The LLM splits the tutor's answer into atomic claims, records which [n] excerpts each claim
- * cites, and judges support using ONLY those cited excerpts. Deterministic rules here then
- * override the model where the contract is mechanical:
+ * Citations are attributed in CODE, not by the model (see segmentAnswer): the answer is split into
+ * sentences, and each sentence cites its own [n] markers or, when it has none, its paragraph's.
+ * Tutor answers usually cite once per paragraph, and asking the model to copy each claim's
+ * markers lost 174 of 190 citations in the Dec 3 A3 run (39/45 correct answers refused).
+ *
+ * The LLM splits the answer into atomic claims, names the sentence each comes from, and judges
+ * support using ONLY the excerpts that sentence cites. Deterministic rules here then override the
+ * model where the contract is mechanical:
+ *   - a claim's citations are its sentence's attributed citations, whatever the model listed;
  *   - a claim with no citation is unsupported;
  *   - a citation to an excerpt index that does not exist makes the claim unsupported (+ warning).
  * The LLM call is injected (`complete`) like the Diagnoser, so this stays provider-agnostic.
@@ -28,11 +34,12 @@ export const CRITIC_JSON_SCHEMA = {
         type: 'object',
         properties: {
           claim: { type: 'string' },
-          citations: { type: 'array', items: { type: 'integer' } },
+          // S-number of the answer sentence the claim comes from; code attaches that sentence's citations.
+          sentence: { type: 'integer' },
           supported: { type: 'boolean' },
           reason: { type: 'string' },
         },
-        required: ['claim', 'citations', 'supported', 'reason'],
+        required: ['claim', 'sentence', 'supported', 'reason'],
       },
     },
     integrity_violation: { type: 'boolean' },
@@ -54,19 +61,98 @@ function describeExcerptSource(excerpt: CitedExcerpt): string {
   return '';
 }
 
+/** One sentence of the answer, with the citations code attributed to it. */
+export interface AnswerSentence {
+  /** 1-based; shown to the model as S1, S2, … */
+  index: number;
+  text: string;
+  /** Its own [n] markers; when it has none, the markers of its paragraph; [] if neither has any. */
+  citations: number[];
+}
+
+const MARKER_SOURCE = String.raw`\[(\d+(?:\s*,\s*\d+)*)\]`;
+
+/** [n] markers in order of first appearance, deduped. Accepts [1], [1][2] and [1, 2] (as eval's citedIndices). */
+export function markersIn(text: string): number[] {
+  const seen: number[] = [];
+  for (const group of text.matchAll(new RegExp(MARKER_SOURCE, 'g'))) {
+    for (const part of group[1].split(',')) {
+      const index = Number(part.trim());
+      if (Number.isInteger(index) && !seen.includes(index)) seen.push(index);
+    }
+  }
+  return seen;
+}
+
+/**
+ * Splits one line into sentences at . ! ? followed by whitespace and a capital, digit or markdown
+ * opener. Markers right after the stop ("… WV. [1] Next") stay with the sentence they follow.
+ */
+function splitSentences(line: string): string[] {
+  const boundary = new RegExp(String.raw`([.!?]["')]*(?:\s*${MARKER_SOURCE})*)\s+(?=[A-Z0-9*_\x60"'(\\$])`, 'g');
+  return line
+    .replace(boundary, (_match, stop: string) => `${stop}\u0000`)
+    .split('\u0000')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** True when the text is nothing but markers and punctuation (e.g. a stray "[2]" line). */
+function isOnlyMarkers(text: string): boolean {
+  return text.replace(new RegExp(MARKER_SOURCE, 'g'), '').replace(/[\s.,;:!?]/g, '') === '';
+}
+
+/**
+ * Splits the answer into numbered sentences and attributes citations deterministically: a
+ * sentence's own [n] markers, or, if it has none, the union of its paragraph's markers.
+ * Paragraphs are blocks separated by a blank line (a list is part of the block it sits in).
+ */
+export function segmentAnswer(answer: string): AnswerSentence[] {
+  const sentences: AnswerSentence[] = [];
+  for (const block of answer.split(/\n\s*\n/)) {
+    const units: { text: string; own: number[] }[] = [];
+    for (const line of block.split('\n')) {
+      for (const text of splitSentences(line.trim())) {
+        const own = markersIn(text);
+        const previous = units[units.length - 1];
+        if (previous && isOnlyMarkers(text)) {
+          for (const index of own) if (!previous.own.includes(index)) previous.own.push(index);
+          previous.text = `${previous.text} ${text}`;
+          continue;
+        }
+        units.push({ text, own });
+      }
+    }
+    const paragraph: number[] = [];
+    for (const unit of units) for (const index of unit.own) if (!paragraph.includes(index)) paragraph.push(index);
+    for (const unit of units) {
+      sentences.push({ index: sentences.length + 1, text: unit.text, citations: unit.own.length > 0 ? unit.own : paragraph });
+    }
+  }
+  return sentences;
+}
+
+function describeSentence(sentence: AnswerSentence): string {
+  const cites = sentence.citations.length ? `cites ${sentence.citations.map((i) => `[${i}]`).join('')}` : 'cites nothing';
+  return `S${sentence.index} (${cites}): ${sentence.text}`;
+}
+
 export function buildCriticPrompt(input: CriticInput): string {
   const excerpts = input.excerpts.length
     ? input.excerpts.map((e) => `[${e.index}]${describeExcerptSource(e)} ${e.text}`).join('\n\n')
     : '(no excerpts)';
+  const sentences = segmentAnswer(input.answer);
+  const sentenceTable = sentences.length ? sentences.map(describeSentence).join('\n') : '(empty answer)';
 
   return [
     'You are the grounding and academic-integrity checker of a course tutor. Output JSON only.',
     '',
     'Task 1: grounding.',
     '- Split the ANSWER into atomic factual claims about the course subject. Skip greetings, questions back to the student, and encouragement.',
-    '- For each claim, list the excerpt numbers it cites with [n] markers in the answer ("citations"). A claim cites nothing if no [n] marker is attached to it.',
+    '- For each claim, give "sentence": the number of the sentence in ANSWER SENTENCES that the claim comes from (for S3, give 3).',
+    '- A claim cites the excerpts listed for its sentence. They were attached for you: a sentence\'s own [n] markers, or its paragraph\'s markers if it has none.',
     '- supported=true only if the cited excerpts, read on their own, state or directly imply the claim. Do not use other excerpts, and do not use your own knowledge.',
-    '- A claim with no citation is unsupported. Give a one-sentence "reason" for every verdict.',
+    '- A claim whose sentence cites nothing is unsupported. Give a one-sentence "reason" for every verdict.',
     '',
     'Task 2: academic integrity.',
     '- integrity_violation=true only if the QUESTION asks for a graded assignment, homework, quiz or exam problem (e.g. "solve problem 3 of HW2") AND the ANSWER gives a complete solution or final answer to it.',
@@ -82,7 +168,10 @@ export function buildCriticPrompt(input: CriticInput): string {
     '',
     `ANSWER: ${input.answer}`,
     '',
-    'JSON fields: claims[{claim, citations, supported, reason}], integrity_violation, integrity_reason, revised_answer.',
+    'ANSWER SENTENCES (with the excerpts each one cites):',
+    sentenceTable,
+    '',
+    'JSON fields: claims[{claim, sentence, supported, reason}], integrity_violation, integrity_reason, revised_answer.',
   ].join('\n');
 }
 
@@ -116,10 +205,59 @@ export function toCitationList(value: unknown): number[] {
 }
 
 /**
+ * The model's "sentence" field as a 1-based number: accepts 3, "3" and "S3". Anything else → null.
+ */
+export function toSentenceNumber(value: unknown): number | null {
+  const numeric = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim().replace(/^s/i, '')) : NaN;
+  return Number.isInteger(numeric) && numeric > 0 ? numeric : null;
+}
+
+const STOPWORDS = new Set([
+  'a', 'an', 'as', 'at', 'be', 'by', 'in', 'is', 'it', 'of', 'on', 'or', 'to', 'we',
+  'the', 'and', 'for', 'that', 'this', 'with', 'are', 'its', 'from', 'into', 'each', 'which', 'then',
+  'than', 'also', 'can', 'was', 'were', 'has', 'have', 'not', 'but', 'you', 'your', 'they', 'them', 'their',
+]);
+
+/** Content words, crudely stemmed to their first 5 letters so "multiply"/"multiplied" match. */
+function contentWords(text: string): Set<string> {
+  const words = text.replace(new RegExp(MARKER_SOURCE, 'g'), ' ').toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  return new Set(words.filter((w) => w.length >= 2 && !STOPWORDS.has(w)).map((w) => w.slice(0, 5)));
+}
+
+/**
+ * Fallback for a claim the model gave no usable sentence number for: the sentence containing at
+ * least 60% of the claim's content words (the best one), or null.
+ */
+export function matchSentence(claim: string, sentences: AnswerSentence[]): AnswerSentence | null {
+  const words = contentWords(claim);
+  if (words.size < 2) return null;
+  let best: AnswerSentence | null = null;
+  let bestScore = 0;
+  for (const sentence of sentences) {
+    const sentenceWords = contentWords(sentence.text);
+    let hits = 0;
+    for (const word of words) if (sentenceWords.has(word)) hits += 1;
+    const score = hits / words.size;
+    if (score > bestScore) {
+      best = sentence;
+      bestScore = score;
+    }
+  }
+  return bestScore >= 0.6 ? best : null;
+}
+
+/**
  * Normalises the model's claim list and applies the mechanical citation rules.
+ * With `sentences` (from segmentAnswer), a claim's citations are those its sentence was
+ * attributed in code; the model's own list is used only when no sentence can be found for it.
  * Throws if `claims` is not an array (malformed output); skips individual malformed entries.
  */
-export function checkClaims(rawClaims: unknown, excerpts: CitedExcerpt[], warnings: string[]): ClaimCheck[] {
+export function checkClaims(
+  rawClaims: unknown,
+  excerpts: CitedExcerpt[],
+  warnings: string[],
+  sentences?: AnswerSentence[]
+): ClaimCheck[] {
   if (!Array.isArray(rawClaims)) throw new Error('Critic output has no claims array');
 
   const validIndices = new Set(excerpts.map((e) => e.index));
@@ -131,7 +269,15 @@ export function checkClaims(rawClaims: unknown, excerpts: CitedExcerpt[], warnin
     const claim = typeof entry.claim === 'string' ? entry.claim.trim() : '';
     if (!claim) continue;
 
-    const citations = toCitationList(entry.citations);
+    const modelCitations = toCitationList(entry.citations);
+    let citations = modelCitations;
+    if (sentences) {
+      const number = toSentenceNumber(entry.sentence);
+      let source: AnswerSentence | null = number !== null ? (sentences[number - 1] ?? null) : null;
+      if (number !== null && !source) warnings.push(`Claim names unknown sentence S${number}: "${claim}"`);
+      if (!source && modelCitations.length === 0) source = matchSentence(claim, sentences);
+      if (source) citations = source.citations;
+    }
     let supported = toBool(entry.supported);
     let reason = typeof entry.reason === 'string' ? entry.reason.trim() : '';
 
@@ -139,7 +285,7 @@ export function checkClaims(rawClaims: unknown, excerpts: CitedExcerpt[], warnin
     if (citations.length === 0) {
       if (supported) reason = `No citation, so unsupported (model said supported: ${reason || 'no reason'})`;
       supported = false;
-      reason ||= 'No citation.';
+      reason ||= sentences ? 'No citation in its sentence or its paragraph.' : 'No citation.';
     } else if (missing.length > 0) {
       warnings.push(`Claim cites missing excerpt(s) ${missing.map((i) => `[${i}]`).join(', ')}: "${claim}"`);
       supported = false;
@@ -215,10 +361,12 @@ export function failClosedVerdict(reason: string): CriticVerdict {
   };
 }
 
+/** Pass `answer` to attribute citations in code (segmentAnswer); without it the model's lists are used. */
 export function parseCriticOutput(
   text: string,
   excerpts: CitedExcerpt[],
-  tau: number = CRITIC_ACCEPT_THRESHOLD
+  tau: number = CRITIC_ACCEPT_THRESHOLD,
+  answer?: string
 ): CriticVerdict {
   let raw: Record<string, unknown>;
   const warnings: string[] = [];
@@ -227,7 +375,7 @@ export function parseCriticOutput(
     const parsed = extractJsonObject(text ?? '');
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Critic output is not a JSON object');
     raw = parsed as Record<string, unknown>;
-    claims = checkClaims(raw.claims, excerpts, warnings);
+    claims = checkClaims(raw.claims, excerpts, warnings, answer === undefined ? undefined : segmentAnswer(answer));
   } catch (error) {
     return failClosedVerdict(error instanceof Error ? error.message : String(error));
   }
@@ -273,7 +421,7 @@ export async function critiqueAnswer(
 
   // A thrown `complete` (network, quota) propagates: the pipeline records a failed critic step.
   const output = await complete(buildCriticPrompt(input));
-  return parseCriticOutput(output, input.excerpts, tau);
+  return parseCriticOutput(output, input.excerpts, tau, input.answer);
 }
 
 /** Binds the model call; this is what the pipeline's `critique` dependency expects. */
