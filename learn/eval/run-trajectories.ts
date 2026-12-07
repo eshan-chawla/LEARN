@@ -132,6 +132,15 @@ export async function runTrajectory(options: RunTrajectoryOptions): Promise<Traj
 }
 
 /** Sampled (temperature 0.7) plain-text completion for the LLM-simulated student. */
+/** System and evaluation token usage per memory condition, over turns that did not fail. */
+export function usageByCondition(rows: TrajectoryTurnLog[]): Record<string, UsageSummary> {
+  const byCondition: Record<string, UsageSummary> = {};
+  for (const condition of new Set(rows.map((row) => row.condition))) {
+    byCondition[condition] = summarizeUsage(rows.filter((row) => row.condition === condition && !row.error && row.tokens).map((row) => row.tokens!));
+  }
+  return byCondition;
+}
+
 export function makeSimComplete(model: AskAiModel): CompleteText {
   return async (prompt) => {
     const response = await callAskAiModel([{ role: 'user', parts: [{ text: prompt }] }], model, {
@@ -213,17 +222,13 @@ async function main() {
   }
 
   const logged = readJsonl<TrajectoryTurnLog>(outPath);
-  const usageByCondition: Record<string, UsageSummary> = {};
-  for (const condition of new Set(logged.map((row) => row.condition))) {
-    usageByCondition[condition] = summarizeUsage(logged.filter((row) => row.condition === condition && !row.error && row.tokens).map((row) => row.tokens!));
-  }
   const summary = {
     runId,
     code: codeVersion(),
     flags: { memory: memories, rag, critic: values.critic, sim, seed, model, modelId: resolvedModelId(model), personas: personas.map((p) => p.id) },
     criticWired: Boolean(values.critic),
     conditions: summarizeRows(logged, seed),
-    usageByCondition,
+    usageByCondition: usageByCondition(logged),
   };
   writeFileSync(repoPath('results', 'trajectories', `${runId}.summary.json`), `${JSON.stringify(summary, null, 2)}\n`);
   console.log(JSON.stringify(summary, null, 2));
