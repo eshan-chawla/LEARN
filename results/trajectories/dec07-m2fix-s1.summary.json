@@ -1,0 +1,146 @@
+{
+  "runId": "dec07-m2fix-s1",
+  "flags": {
+    "memory": [
+      "structured"
+    ],
+    "rag": "none",
+    "critic": false,
+    "sim": "scripted",
+    "seed": 1,
+    "model": "gemini-2.5-flash-lite",
+    "modelId": "gemini-2.5-flash-lite",
+    "personas": [
+      "p01-chain-rule-gap",
+      "p02-dropout-overfitting-gap",
+      "p03-attention-softmax-gap",
+      "p04-pooling-convolution-gap",
+      "p05-gradient-descent-partials-gap",
+      "p06-lstm-vanishing-gap",
+      "p07-transformer-positional-gap",
+      "p08-adam-sgd-gap",
+      "p09-relu-vanishing-gap",
+      "p10-residual-vanishing-misc",
+      "p11-batchnorm-sgd-misc",
+      "p12-positional-encoding-misc",
+      "p13-weight-init-misc"
+    ]
+  },
+  "criticWired": false,
+  "conditions": [
+    {
+      "condition": "M2",
+      "trajectories": 13,
+      "scoredTurns": 130,
+      "excludedTurns": 0,
+      "nextActionAccuracy": {
+        "estimate": 0.4692307692307693,
+        "lower": 0.3384615384615385,
+        "upper": 0.6000000000000001,
+        "n": 13
+      },
+      "unnecessaryRemediation": {
+        "estimate": 0.09090909090909091,
+        "lower": 0,
+        "upper": 0.2727272727272727,
+        "n": 11
+      },
+      "gapF1": {
+        "estimate": 0.6666666666666666,
+        "lower": 0.3333333333333333,
+        "upper": 1,
+        "n": 6
+      },
+      "turnsToDetection": {
+        "estimate": 6.5,
+        "lower": 3,
+        "upper": 10,
+        "n": 4
+      },
+      "misconceptionDetectionRate": {
+        "estimate": 0.8333333333333334,
+        "lower": 0.5,
+        "upper": 1,
+        "n": 6
+      },
+      "misconceptionPersistenceRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 2
+      },
+      "brier": {
+        "estimate": 0.1570028426100411,
+        "lower": 0.11223758856880234,
+        "upper": 0.20753732220101667,
+        "n": 11
+      },
+      "auc": {
+        "estimate": 0.9666666666666668,
+        "lower": 0.8999999999999998,
+        "upper": 1,
+        "n": 10
+      },
+      "gapMicro": {
+        "precision": 0.6666666666666666,
+        "recall": 0.36363636363636365,
+        "f1": 0.4705882352941177
+      },
+      "misconceptionFalseAlarms": 1,
+      "maxMemoryChars": 2664
+    }
+  ],
+  "usageByCondition": {
+    "M2": {
+      "turns": 130,
+      "byStage": {
+        "diagnose": {
+          "calls": 130,
+          "callsWithoutUsage": 0,
+          "promptTokens": 165802,
+          "outputTokens": 12439,
+          "thoughtsTokens": 36,
+          "totalTokens": 178277,
+          "costUsd": null,
+          "callsWithCost": 0,
+          "retries": 0
+        },
+        "generate": {
+          "calls": 130,
+          "callsWithoutUsage": 0,
+          "promptTokens": 70878,
+          "outputTokens": 30506,
+          "thoughtsTokens": 24,
+          "totalTokens": 101408,
+          "costUsd": null,
+          "callsWithCost": 0,
+          "retries": 0
+        }
+      },
+      "system": {
+        "calls": 260,
+        "callsWithoutUsage": 0,
+        "promptTokens": 236680,
+        "outputTokens": 42945,
+        "thoughtsTokens": 60,
+        "totalTokens": 279685,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0
+      },
+      "evaluation": {
+        "calls": 0,
+        "callsWithoutUsage": 0,
+        "promptTokens": 0,
+        "outputTokens": 0,
+        "thoughtsTokens": 0,
+        "totalTokens": 0,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0
+      },
+      "systemTokensPerTurn": 2151.423076923077,
+      "systemCostUsdPerTurn": null
+    }
+  }
+}
