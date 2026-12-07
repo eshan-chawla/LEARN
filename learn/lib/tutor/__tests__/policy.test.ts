@@ -81,6 +81,34 @@ describe('selectNextAction', () => {
     expect(decision.followUp).toEqual({ type: 'formative_question', conceptId: 'chain_rule' });
   });
 
+  it('does not treat a correct answer as a gap, though one at κ=0.7 leaves mastery under τ_gap', () => {
+    const graph = miniGraph();
+    let state = withMastery(createInitialState(graph), {
+      derivatives: 0.95,
+      gradient_descent: 0.95,
+      matrix_multiplication: 0.95,
+    });
+    state = applyTurn(state, graph, [{ conceptId: 'chain_rule', correct: true, confidence: 0.7 }]);
+    // The Dec 7 trap: one correct answer moves chain_rule from 0.3 to 0.596, still a gap candidate.
+    expect(findGapCandidates(state, graph, 'backprop').map((c) => c.conceptId)).toEqual(['chain_rule']);
+
+    const decision = selectNextAction({ state, graph, targetConceptId: 'backprop', turnKind: 'attempt', struggling: true });
+    expect(decision.primary).toEqual({ type: 'hint', conceptId: 'backprop', level: 3 });
+  });
+
+  it('remediates the confirmed gap rather than a correctly answered prerequisite below it', () => {
+    const graph = miniGraph();
+    let state = withMastery(createInitialState(graph), { gradient_descent: 0.95, matrix_multiplication: 0.95 });
+    state = applyTurn(state, graph, [
+      { conceptId: 'chain_rule', correct: false, confidence: 1 },
+      { conceptId: 'derivatives', correct: true, confidence: 0.7 },
+    ]);
+    expect(state.concepts.derivatives.mastery).toBeLessThan(0.6);
+
+    const decision = selectNextAction({ state, graph, targetConceptId: 'backprop', turnKind: 'attempt', struggling: true });
+    expect(decision.primary).toEqual({ type: 'remediate_prerequisite', conceptId: 'backprop', prerequisiteId: 'chain_rule' });
+  });
+
   it('never remediates mastered prerequisites — falls back to a hint', () => {
     const graph = miniGraph();
     const state = withMastery(createInitialState(graph), {

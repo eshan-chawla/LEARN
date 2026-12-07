@@ -75,6 +75,17 @@ export function findGapCandidates(
     .filter((candidate) => candidate.mastery < thresholds.gap);
 }
 
+/**
+ * A weak prerequisite is a confirmed gap only when the evidence points against mastery: observed
+ * at least minEvidence times and now below its prior p_init. Being under τ_gap is not enough. One
+ * correct answer observed at moderate confidence lifts p from p_init 0.3 to just under 0.6, and
+ * without this check that answer alone confirmed a gap (Dec 7 run: a student who knew RNNs was
+ * remediated on them).
+ */
+export function isConfirmedGap(graph: ConceptGraph, candidate: GapCandidate, thresholds: TutorThresholds = DEFAULT_THRESHOLDS): boolean {
+  return candidate.observations >= thresholds.minEvidence && candidate.mastery < graph.bktFor(candidate.conceptId).pInit;
+}
+
 /** Max information gain first; ties → shallower, then more foundational (topological order). */
 function sortProbeCandidates(graph: ConceptGraph, candidates: GapCandidate[]): GapCandidate[] {
   return [...candidates].sort(
@@ -104,7 +115,7 @@ export function localizeRootCause(
   if (probe) return { type: 'probe', candidate: probe };
 
   const [deeper] = below
-    .filter((c) => c.observations >= thresholds.minEvidence)
+    .filter((c) => isConfirmedGap(graph, c, thresholds))
     .sort((a, b) => a.mastery - b.mastery || graph.topoIndex(a.conceptId) - graph.topoIndex(b.conceptId));
   if (deeper) return localizeRootCause(state, graph, deeper.conceptId, thresholds);
 
@@ -147,7 +158,7 @@ export function nextZpdConcept(
  * π(S_t, u_t): ordered, inspectable decision rules.
  *  1. Active misconception on the target → targeted refutation + its probe.
  *  2. Struggling → look for prerequisite gaps:
- *     a. a weak prerequisite with enough evidence → descend to its root cause (probing its own
+ *     a. a confirmed gap (observed, and the evidence lowered it below p_init) → descend to its root cause (probing its own
  *        unobserved prerequisites first), then remediate the root cause;
  *     b. otherwise probe the uncertain prerequisite with maximum expected information gain;
  *     c. no gap → Socratic hint scaled by mastery.
@@ -193,7 +204,7 @@ export function selectNextAction(input: PolicyInput): PolicyDecision {
     );
 
     const confirmed = candidates
-      .filter((c) => c.observations >= thresholds.minEvidence)
+      .filter((c) => isConfirmedGap(graph, c, thresholds))
       .sort((a, b) => b.depth - a.depth || a.mastery - b.mastery || graph.topoIndex(a.conceptId) - graph.topoIndex(b.conceptId));
     if (confirmed.length > 0) {
       const localized = localizeRootCause(state, graph, confirmed[0].conceptId, thresholds);
