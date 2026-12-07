@@ -16,7 +16,7 @@ import type { RetrievalHit } from '@/lib/retrieval/types';
 import { loadConceptGraph } from '@/lib/tutor/graph-io';
 import { createSession, runTutorTurn } from '@/lib/tutor/pipeline';
 import { ABLATIONS, createEvalDeps, EVAL_RETRIES, makeComplete, makeModelCritic, requireModel, type AblationId } from '@/eval/configs';
-import { appendJsonl, newRunId, readJsonl, repoPath } from '@/eval/io';
+import { appendJsonl, codeVersion, newRunId, readJsonl, repoPath } from '@/eval/io';
 import { judgeCorrectness } from '@/eval/judge';
 import {
   abstentionCorrect,
@@ -137,7 +137,7 @@ async function main() {
   }
 
   const summary = {
-    runId, config: configId, configFlags: config, model, modelId: resolvedModelId(model),
+    runId, code: codeVersion(), config: configId, configFlags: config, model, modelId: resolvedModelId(model),
     judgeModel, judgeModelId: resolvedModelId(judgeModel), bench, items: items.length,
     failed: items.length - scored.length, infrastructureFailures, warnings: warningCount,
     // Kept for comparability with result files written before the Critic was wired (those A3 files

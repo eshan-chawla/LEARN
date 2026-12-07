@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -28,4 +29,20 @@ export function appendJsonl(path: string, row: unknown): void {
 export function newRunId(prefix: string): string {
   const stamp = new Date().toISOString().replace(/\..+$/, '').replace(/:/g, '-');
   return `${prefix}-${stamp}-${randomBytes(3).toString('hex')}`;
+}
+
+/** Paths whose edits change what a run measures: the tutor, the eval harness and the data. */
+const CODE_PATHS = ['learn/lib', 'learn/eval', 'data'];
+
+/**
+ * The commit a run was made from, and whether the tutor, eval or data files differed from it
+ * (results/ and docs are ignored). Null outside a git checkout.
+ */
+export function codeVersion(): { commit: string; dirty: boolean } | null {
+  try {
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repoPath(), encoding: 'utf8' }).trim();
+    return { commit: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain', '--', ...CODE_PATHS) !== '' };
+  } catch {
+    return null;
+  }
 }

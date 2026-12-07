@@ -17,7 +17,7 @@ import type { ConceptGraph } from '@/lib/tutor/concept-graph';
 import { loadConceptGraph } from '@/lib/tutor/graph-io';
 import { createSession, runTutorTurn, type MemoryMode, type RagMode, type TutorConfig, type TutorDeps } from '@/lib/tutor/pipeline';
 import { createEvalDeps, EVAL_RETRIES, requireModel } from '@/eval/configs';
-import { appendJsonl, newRunId, readJsonl, repoPath } from '@/eval/io';
+import { appendJsonl, codeVersion, newRunId, readJsonl, repoPath } from '@/eval/io';
 import { assertValidPersonas, loadPersonas } from '@/eval/personas';
 import { simulateStudentTurn, type CompleteText, type TutorView } from '@/eval/simulated-student';
 import { retrievalFailure } from '@/eval/single-turn-metrics';
@@ -219,6 +219,7 @@ async function main() {
   }
   const summary = {
     runId,
+    code: codeVersion(),
     flags: { memory: memories, rag, critic: values.critic, sim, seed, model, modelId: resolvedModelId(model), personas: personas.map((p) => p.id) },
     criticWired: Boolean(values.critic),
     conditions: summarizeRows(logged, seed),
