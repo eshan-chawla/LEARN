@@ -1,0 +1,72 @@
+{
+  "runId": "dec03-scripted-s1-none",
+  "flags": {
+    "memory": [
+      "none"
+    ],
+    "rag": "none",
+    "critic": false,
+    "sim": "scripted",
+    "seed": 1,
+    "model": "gemini-2.5-flash-lite",
+    "personas": [
+      "p01-chain-rule-gap",
+      "p02-dropout-overfitting-gap",
+      "p03-attention-softmax-gap",
+      "p04-pooling-convolution-gap",
+      "p05-gradient-descent-partials-gap",
+      "p06-lstm-vanishing-gap",
+      "p07-transformer-positional-gap",
+      "p08-adam-sgd-gap",
+      "p09-relu-vanishing-gap",
+      "p10-residual-vanishing-misc",
+      "p11-batchnorm-sgd-misc",
+      "p12-positional-encoding-misc",
+      "p13-weight-init-misc"
+    ]
+  },
+  "criticWired": false,
+  "conditions": [
+    {
+      "condition": "M0",
+      "trajectories": 13,
+      "scoredTurns": 130,
+      "excludedTurns": 0,
+      "nextActionAccuracy": {
+        "estimate": 0.37692307692307697,
+        "lower": 0.21538461538461545,
+        "upper": 0.5461538461538461,
+        "n": 13
+      },
+      "unnecessaryRemediation": {
+        "estimate": 0,
+        "lower": 0,
+        "upper": 0,
+        "n": 7
+      },
+      "gapF1": null,
+      "turnsToDetection": null,
+      "misconceptionDetectionRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 6
+      },
+      "misconceptionPersistenceRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 6
+      },
+      "brier": null,
+      "auc": null,
+      "gapMicro": {
+        "precision": null,
+        "recall": 0,
+        "f1": null
+      },
+      "misconceptionFalseAlarms": 1,
+      "maxMemoryChars": 0
+    }
+  ]
+}

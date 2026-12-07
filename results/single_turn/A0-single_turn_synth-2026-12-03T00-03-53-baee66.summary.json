@@ -1,0 +1,32 @@
+{
+  "runId": "A0-single_turn_synth-2026-12-03T00-03-53-baee66",
+  "config": "A0",
+  "configFlags": {
+    "rag": "none",
+    "critic": false,
+    "memory": "none"
+  },
+  "model": "gemini-2.5-flash-lite",
+  "judgeModel": "gemini-2.5-flash",
+  "bench": "single_turn_synth.jsonl",
+  "items": 56,
+  "failed": 0,
+  "infrastructureFailures": 0,
+  "warnings": 11,
+  "criticWired": true,
+  "evaluatorCriticWired": true,
+  "n": 56,
+  "correctness": 0.4666666666666667,
+  "judgeErrors": 0,
+  "citationPrecision": null,
+  "recallAt5": 0,
+  "abstentionAccuracy": 1,
+  "abstentionByType": {
+    "in_scope": 1,
+    "out_of_scope": 1,
+    "integrity": 1
+  },
+  "faithfulness": null,
+  "latencyP50Ms": 955,
+  "latencyP95Ms": 1677
+}
