@@ -52,6 +52,14 @@ interface PdfSourceMeta {
   moduleTitle: string | null;
 }
 
+/** A cited PDF page or video moment that Ask AI wants to show. */
+export interface AskAiSourceTarget {
+  kind: 'book' | 'video';
+  id: string;
+  page: number | null;
+  seconds: number | null;
+}
+
 interface BookAskAIPanelProps {
   bookId: string;
   classId: string;
@@ -68,6 +76,11 @@ interface BookAskAIPanelProps {
   onClose: () => void;
   onJumpToPage?: (pageNumber: number) => void;
   onJumpToTimestamp?: (seconds: number) => void;
+  /**
+   * Called for a citation of another PDF or video before navigating to it. Return true when it was
+   * shown in place (e.g. opened in split view, so a playing video keeps playing).
+   */
+  onOpenSource?: (target: AskAiSourceTarget) => boolean;
   onResizeStart: (event: ReactMouseEvent<HTMLButtonElement>) => void;
 }
 
@@ -301,6 +314,7 @@ export function BookAskAIPanel({
   onClose,
   onJumpToPage,
   onJumpToTimestamp,
+  onOpenSource,
   onResizeStart,
 }: BookAskAIPanelProps) {
   const router = useRouter();
@@ -530,6 +544,10 @@ export function BookAskAIPanel({
         return;
       }
 
+      if (onOpenSource?.({ kind: 'video', id: source.sourceId, page: null, seconds: source.startSeconds })) {
+        return;
+      }
+
       const nextParams = new URLSearchParams();
       if (source.startSeconds !== null) {
         nextParams.set('t', String(Math.floor(source.startSeconds)));
@@ -548,6 +566,10 @@ export function BookAskAIPanel({
       if (sourceKind === 'pdf' && source.pageNumber && onJumpToPage) {
         onJumpToPage(source.pageNumber);
       }
+      return;
+    }
+
+    if (onOpenSource?.({ kind: 'book', id: source.sourceId, page: source.pageNumber, seconds: null })) {
       return;
     }
 

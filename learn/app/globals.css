@@ -24,3 +24,12 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/*
+ * Split view: while a separator is dragged, keep the PDF iframe and the video from capturing the
+ * pointer (the resize library also captures it on the separator; this is the fallback).
+ */
+[data-group][data-resizing] iframe,
+[data-group][data-resizing] video {
+  pointer-events: none;
+}

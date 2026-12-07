@@ -29,6 +29,20 @@ export function formatDuration(duration: number | null) {
   return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
 
+export function plural(count: number, singular: string, pluralForm = `${singular}s`) {
+  return `${count} ${count === 1 ? singular : pluralForm}`;
+}
+
+/** "2 PDFs · 1 video", or "Empty". */
+export function summarizeKinds(entries: Array<{ kind: 'book' | 'video' }>) {
+  const pdfs = entries.filter((entry) => entry.kind === 'book').length;
+  const videos = entries.length - pdfs;
+  const parts = [];
+  if (pdfs > 0) parts.push(plural(pdfs, 'PDF'));
+  if (videos > 0) parts.push(plural(videos, 'video'));
+  return parts.length > 0 ? parts.join(' · ') : 'Empty';
+}
+
 export function getFileNameFromStoragePath(
   storagePath: string | null,
   fallbackTitle: string,

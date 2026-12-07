@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { supabase } from '@/lib/supabase';
 import { formatDate, getErrorMessage } from '@/lib/utils';
-import { formatDuration, formatFileSize, getFileNameFromStoragePath } from '@/lib/class-content/format';
+import { formatDuration, formatFileSize, getFileNameFromStoragePath, plural, summarizeKinds } from '@/lib/class-content/format';
+import { compareSections } from '@/lib/class-content/tree';
+import { ContentFilterToggle } from '@/components/class-content/ContentFilterToggle';
 import { loadRecordingsWithPlacement } from '@/lib/class-content/load';
 import {
   applyPlacements,
@@ -88,30 +90,7 @@ interface ItemMenu extends ContentRef {
   left: number;
 }
 
-const FILTER_OPTIONS: Array<{ value: ContentFilter; label: string }> = [
-  { value: 'all', label: 'Both' },
-  { value: 'resources', label: 'Resources' },
-  { value: 'videos', label: 'Videos' },
-];
-
 const MENU_WIDTH = 224;
-
-function compareSections(a: BookSection, b: BookSection) {
-  return a.position - b.position || a.title.localeCompare(b.title);
-}
-
-function plural(count: number, singular: string, pluralForm = `${singular}s`) {
-  return `${count} ${count === 1 ? singular : pluralForm}`;
-}
-
-function summarize(entries: ContentEntry[]) {
-  const pdfs = entries.filter((entry) => entry.kind === 'book').length;
-  const videos = entries.length - pdfs;
-  const parts = [];
-  if (pdfs > 0) parts.push(plural(pdfs, 'PDF'));
-  if (videos > 0) parts.push(plural(videos, 'video'));
-  return parts.length > 0 ? parts.join(' · ') : 'Empty';
-}
 
 function dropPlacement(event: ReactDragEvent<HTMLElement>): 'before' | 'after' {
   const rect = event.currentTarget.getBoundingClientRect();
@@ -824,25 +803,7 @@ export function ContentTab({ classId, slug, canEditClass }: ContentTabProps) {
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div role="group" aria-label="Filter content" className="inline-flex w-fit rounded-full border border-stone-200 bg-stone-100/80 p-1">
-          {FILTER_OPTIONS.map((option) => {
-            const active = filter === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setFilter(option.value)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${active ? 'bg-white text-slate-950 shadow-sm' : 'text-stone-600 hover:text-slate-900'}`}
-              >
-                {option.value === 'resources' && <PdfIcon className="h-3.5 w-3.5" />}
-                {option.value === 'videos' && <VideoIcon className="h-3.5 w-3.5" />}
-                {option.label}
-                <span className={`rounded-full px-1.5 text-xs ${active ? 'bg-stone-100 text-stone-600' : 'text-stone-400'}`}>{counts[option.value]}</span>
-              </button>
-            );
-          })}
-        </div>
+        <ContentFilterToggle value={filter} onChange={setFilter} counts={counts} />
         {filter !== 'all' && (
           <p className="text-xs text-stone-500">
             Showing {filter === 'videos' ? 'videos' : 'resources (PDFs)'} only.{' '}
@@ -1020,7 +981,7 @@ export function ContentTab({ classId, slug, canEditClass }: ContentTabProps) {
                             </button>
                           )}
                         </div>
-                        <p className="mt-1 text-sm text-stone-500">{summarize(all)}</p>
+                        <p className="mt-1 text-sm text-stone-500">{summarizeKinds(all)}</p>
                       </div>
                       {canEditClass && renderAddButtons(section.id)}
                     </div>
@@ -1046,7 +1007,7 @@ export function ContentTab({ classId, slug, canEditClass }: ContentTabProps) {
                       <span className="inline-flex rounded-full bg-stone-700 px-2.5 py-1 text-xs font-semibold text-white">Unassigned</span>
                       <h4 className="text-lg font-semibold text-slate-950">Not in a section</h4>
                     </div>
-                    <p className="mt-2 text-sm text-stone-600">{summarize(unassigned)}</p>
+                    <p className="mt-2 text-sm text-stone-600">{summarizeKinds(unassigned)}</p>
                   </div>
                 </div>
               </div>
