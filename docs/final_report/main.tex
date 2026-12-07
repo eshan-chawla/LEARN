@@ -1,0 +1,42 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+% Every number in the prose, tables and figures is generated from the raw result files by
+% scripts/make_report_assets.py (see README.md). Do not type results by hand.
+\input{generated/numbers}
+
+\newcommand{\repourl}{\url{https://github.com/eshan-chawla/LEARN}}
+% Replace with the public YouTube / Google Drive link of the 2-minute demo before submitting.
+\newcommand{\videolink}{\textcolor{red}{[add the 2-minute video link]}}
+
+\begin{document}
+
+\title{LEARN: Grounded, Integrity-Aware Tutoring\\with a Structured Learner State}
+
+\author{\IEEEauthorblockN{Eshan Chawla and Joao Lucas Veras}
+\IEEEauthorblockA{CMPE 258, San Jos\'e State University\\
+Code: \repourl\\
+Video demo: \videolink}}
+
+\maketitle
+
+\input{sections/00_abstract}
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_method}
+\input{sections/04_experiments}
+\input{sections/05_failure_analysis}
+\input{sections/06_conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

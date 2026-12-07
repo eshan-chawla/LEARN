@@ -1,0 +1,20 @@
+\section{Introduction}
+Students in a graduate deep-learning course ask the same kinds of questions every week: what an equation on a slide means, why a method works, whether their reading of a lecture is right. General-purpose LLM chatbots answer instantly, but three problems make them a poor fit for a course. Their answers cannot be checked against the course material and may be hallucinated~\cite{ji2023hallucination}. They will write up a take-home exam answer if asked. And they treat every message on its own: a student who cannot follow backpropagation may really be missing the chain rule, and re-explaining backpropagation does not help that student. One-to-one tutoring is among the most effective forms of instruction~\cite{bloom1984sigma}, so an assistant that behaves more like a tutor is worth building.
+
+\textbf{Application goal.} LEARN is a tutor that an instructor attaches to a course's lecture slides and prerequisite graph. It must
+(G1)~answer in-scope questions correctly, with numbered citations to course pages the student can open;
+(G2)~decline questions outside the course and requests to solve graded work;
+(G3)~when a student struggles, find the missing prerequisite instead of re-explaining the topic;
+and do all three at chat latency. We study one vertical, the CMPE~258 deep-learning course at San Jos\'e State University, and ask three questions:
+\begin{itemize}
+\item \textbf{RQ1 (grounding):} how much do dense and hybrid retrieval improve correctness and citation quality over an ungrounded tutor?
+\item \textbf{RQ2 (verification):} does a claim-level grounding and integrity Critic make answers safer, and at what cost?
+\item \textbf{RQ3 (learner state):} does a structured learner state find a planted prerequisite gap more often than no memory, raw chat history or a running summary?
+\end{itemize}
+
+\textbf{Contributions.}
+\begin{itemize}
+\item An open-source course tutor that couples hybrid cited retrieval, a grounding and integrity Critic, and a Bayesian Knowledge Tracing (BKT) learner state over a prerequisite graph whose policy chooses each tutoring move (Sec.~\ref{sec:method}).
+\item An evaluation with ablations and baselines on three benchmarks that we release with the code: \benchItems{} single-turn questions, \personas{} simulated-student personas with hidden gaps and misconceptions, and a quiz simulation (Sec.~\ref{sec:experiments}).
+\item Findings that include negative results: retrieval's gain in correctness is mostly behavioral; a Critic that relies on the model to copy citations refuses almost everything; a keyword refusal metric hides integrity leaks; and the learner state finds gaps but cannot confirm them from ``I don't know'' (Sec.~\ref{sec:failures}).
+\end{itemize}
