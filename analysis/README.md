@@ -1,6 +1,9 @@
-# Analysis: paper tables and figures (J4)
+# Analysis: pilot-era tables and figures (J4)
 
-Every number and plot in the paper is regenerated from committed results files by these scripts.
+> **The final report does not use these scripts.** Its tables, figures and quoted numbers come from
+> [`paper/scripts/make_report_assets.py`](../paper/scripts/make_report_assets.py), which reads pinned runs and
+> checks them against the runners' summaries. These scripts produced the Nov 28 pilot tables. They are kept,
+> with their tests, for that history, and now write to `analysis/out/` (gitignored) so they cannot overwrite `paper/`.
 
 ## Regenerate everything
 
@@ -13,12 +16,12 @@ This writes:
 
 | Output | Source | Content |
 |---|---|---|
-| `paper/tables/single_turn_ablation.tex` | latest `results/single_turn/A{0..3}-*.jsonl` | A0–A3: correctness, faithfulness, citation precision, Recall@5, abstention |
-| `paper/tables/memory_comparison.tex` | `results/trajectories/<run>.summary.json` | M0–M2: next-action accuracy, gap F1, turns-to-detection, unnecessary remediation, persistence, Brier, AUC |
-| `paper/figures/ablation.pdf` | single-turn rows | (a) A0–A3 grouped bars with 95% CI |
-| `paper/figures/memory.pdf` | trajectory summary | (b) M0/M1/M1b/M2: gap F1, unnecessary remediation, next-action accuracy with 95% CI |
-| `paper/figures/mastery.pdf` | trajectory rows (M2) | (c) p_c per turn for two personas |
-| `paper/figures/calibration.pdf` | trajectory rows (M2) | (d) reliability of mastery estimates |
+| `analysis/out/tables/single_turn_ablation.tex` | latest `results/single_turn/A{0..3}-*.jsonl` | A0–A3: correctness, faithfulness, citation precision, Recall@5, abstention |
+| `analysis/out/tables/memory_comparison.tex` | `results/trajectories/<run>.summary.json` | M0–M2: next-action accuracy, gap F1, turns-to-detection, unnecessary remediation, persistence, Brier, AUC |
+| `analysis/out/figures/ablation.pdf` | single-turn rows | (a) A0–A3 grouped bars with 95% CI |
+| `analysis/out/figures/memory.pdf` | trajectory summary | (b) M0/M1/M1b/M2: gap F1, unnecessary remediation, next-action accuracy with 95% CI |
+| `analysis/out/figures/mastery.pdf` | trajectory rows (M2) | (c) p_c per turn for two personas |
+| `analysis/out/figures/calibration.pdf` | trajectory rows (M2) | (d) reliability of mastery estimates |
 
 **Missing inputs:** an output whose results don't exist yet is **skipped**, never filled with placeholder numbers.
 

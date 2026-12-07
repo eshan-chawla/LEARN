@@ -1,10 +1,9 @@
-# LaTeX build outputs
-*.pdf
+# LaTeX build output. The deliverable, LEARN_final_report.pdf, and the vector
+# figures under figures/ are committed so the paper is readable from a fresh clone.
+main.pdf
 *.aux
 *.log
 *.bbl
 *.blg
 *.out
-
-# Generated figures (analysis/make_plots.py) are committed so the paper builds from a fresh clone.
-!figures/*.pdf
+__pycache__/

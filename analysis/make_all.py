@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate every paper table and figure from the committed results.
+"""Regenerate the pilot-era tables and figures (analysis/out/) from the committed results.
 
     python analysis/make_all.py [--results results] [--traj-run <runId>]
 """

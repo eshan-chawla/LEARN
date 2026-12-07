@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """LaTeX booktabs tables for the paper from committed results (J4).
 
-    python analysis/make_tables.py [--results results] [--out paper/tables] [--traj-run <runId>]
+    python analysis/make_tables.py [--results results] [--out analysis/out/tables] [--traj-run <runId>]
 
 Writes:
-  paper/tables/single_turn_ablation.tex   A0-A3, means ± 95% bootstrap CI over items
-  paper/tables/memory_comparison.tex      M0/M1/M1b/M2, means ± 95% bootstrap CI over trajectories
+  analysis/out/tables/single_turn_ablation.tex   A0-A3, means ± 95% bootstrap CI over items
+  analysis/out/tables/memory_comparison.tex      M0/M1/M1b/M2, means ± 95% bootstrap CI over trajectories
 
 Each file starts with a comment naming the results files it came from. A table whose inputs do
 not exist yet is skipped with a message, never written with made-up numbers.
@@ -25,7 +25,7 @@ from common import (  # noqa: E402
     ABLATION_ORDER,
     CI,
     MEMORY_ORDER,
-    PAPER_DIR,
+    OUT_DIR,
     REPO_DIR,
     RESULTS_DIR,
     TrajectoryRun,
@@ -168,7 +168,7 @@ def memory_table(run: TrajectoryRun) -> Optional[str]:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--results", type=Path, default=RESULTS_DIR)
-    parser.add_argument("--out", type=Path, default=PAPER_DIR / "tables")
+    parser.add_argument("--out", type=Path, default=OUT_DIR / "tables")
     parser.add_argument("--traj-run", default=None, help="Trajectory run id (default: the run with the most conditions).")
     args = parser.parse_args(argv)
 

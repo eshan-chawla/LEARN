@@ -4,20 +4,27 @@
 \usepackage{graphicx}
 \usepackage{xcolor}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
 \usepackage{cite}
+\usepackage{url}
 \usepackage[hidelinks]{hyperref}
-\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
-\newcommand{\res}[1]{\textcolor{red}{#1}} % placeholder result cell -- replace with real numbers
+
+% Every number in the prose, tables and figures is generated from the raw result files by
+% scripts/make_report_assets.py (see README.md). Do not type results by hand.
+\input{generated/numbers}
+
+\newcommand{\repourl}{\url{https://github.com/eshan-chawla/LEARN}}
+% 2-minute video demo (Google Drive, shared with anyone who has the link).
+\newcommand{\videolink}{\url{https://drive.google.com/file/d/1vhIZmPBYQWt_67-nuh40GxHN3uFzJZd3/view}}
 
 \begin{document}
 
-\title{LEARN: State-Conditioned Tutoring with a Structured Learner Model over a Prerequisite Graph}
+\title{LEARN: Grounded, Integrity-Aware Tutoring\\with a Structured Learner State}
 
 \author{\IEEEauthorblockN{Eshan Chawla and Joao Lucas Veras}
-\IEEEauthorblockA{San Jos\'e State University\\
-Code: \url{https://github.com/eshan-chawla/LEARN}\\
-Video: \url{https://drive.google.com/file/d/1vhIZmPBYQWt_67-nuh40GxHN3uFzJZd3/view}}}
+\IEEEauthorblockA{CMPE 258, San Jos\'e State University\\
+Code: \repourl\\
+Video demo: \videolink}}
 
 \maketitle
 

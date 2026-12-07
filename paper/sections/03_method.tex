@@ -1,53 +1,52 @@
-\section{Method}
+\section{System}
+\label{sec:method}
 \begin{figure*}[t]
 \centering
-\resizebox{0.85\textwidth}{!}{\input{figures/architecture.tex}}
-\caption{LEARN pipeline. Blue components are introduced in this work. The learner state $S_t$ is updated from each student turn and conditions the policy and retrieval.}
+\resizebox{0.82\textwidth}{!}{\input{figures/architecture.tex}}
+\caption{One LEARN turn. Without the structured learner state (dashed box) the generator chooses the tutoring move itself; with it, a diagnoser updates $S_t$ and a rule policy chooses the move and conditions the retrieval query. The Critic checks the reply before the student sees it. The experiments switch retrieval, the Critic and the memory type on and off with flags.}
 \label{fig:arch}
 \end{figure*}
 
+Each student turn runs one pipeline (Fig.~\ref{fig:arch}): update the learner state from the message, choose a tutoring move, retrieve course excerpts, generate a cited reply, and check it. The same function serves the web app and the experiments.
+
 \subsection{Problem Formulation}
-A course has a corpus $\mathcal{D}$ of PDF pages and lecture-transcript spans and a set of concepts $C$. At turn $t$ the student sends $u_t$; the system must choose an action $a_t$ and produce a response $r_t$ that is (i) supported by cited passages from $\mathcal{D}$, (ii) compliant with assessment-integrity rules, and (iii) pedagogically appropriate to the student's latent knowledge state, which is never observed directly.
+A course provides a corpus $\mathcal{D}$ of lecture pages and transcript windows and a prerequisite graph $G=(C,E)$, a directed acyclic graph over concepts in which $(u,v)\in E$ means $u$ is a prerequisite of $v$. At turn $t$ the student sends $u_t$. The tutor chooses a move $a_t$ (answer, hint, formative question, probe a prerequisite, remediate a prerequisite or a misconception, or advance) and a reply $r_t$ that should be (i)~supported by cited passages of $\mathcal{D}$, (ii)~compliant with academic-integrity rules, and (iii)~suited to the student's knowledge, which is never observed directly.
 
-\subsection{Prerequisite Graph}
-$G=(C,E)$ is a DAG; $(u,v)\in E$ means $u$ is a prerequisite of $v$. Each $c\in C$ has BKT parameters $(P(L_0),T,s,g)_c$ and a misconception catalog $\mathcal{M}_c$, where each $m\in\mathcal{M}_c$ has a description and a discriminating probe. The deep-learning course graph has $|C|=31$ concepts, $|E|=50$ prerequisite edges, a longest prerequisite chain of 8 edges, and 11 catalogued misconceptions. It is authored as two hand-written parts (foundations: linear algebra, calculus, probability, optimization and MLPs; advanced: backpropagation through transformers). A build script merges them and rejects cycles, unknown identifiers and malformed misconception identifiers. Concept identifiers are frozen, because the benchmark and the personas refer to them.
-
-\subsection{Learner State and Update}
-$S_t=\{(p_c,\sigma_c,A_c,n_c,\ell_c)\}_{c\in C}$ with mastery $p_c$, status $\sigma_c\in\{\texttt{unknown},\texttt{learning},\texttt{mastered},\texttt{misconception}\}$, active misconceptions $A_c$ with confidences $\mu_m$, observation count $n_c$, and last-seen turn $\ell_c$. The diagnoser emits observations $o=(c,y,m,\kappa)$. For $y\in\{0,1\}$:
-\begin{align}
-\tilde p^{(1)}&=\frac{p(1-s)}{p(1-s)+(1-p)g},\\
-\tilde p^{(0)}&=\frac{ps}{ps+(1-p)(1-g)},
-\end{align}
-\begin{equation}
-p'=\kappa\,\tilde p^{(y)}+(1-\kappa)\,p,\qquad p\leftarrow p'+(1-p')\,T.
-\end{equation}
-Misconception evidence: $\mu_m\leftarrow 1-(1-\mu_m)(1-\kappa)$; $m\in A_c$ iff $\mu_m\ge\tau_\mu$; it is cleared by a correct answer to its probe. Status follows the rule in Sec.~\todo{ref}.
-
-\subsection{State-Conditioned Control}
-\textbf{Gap localization.} For a failure on $c$, let $K=\{k\in\mathrm{anc}_2(c): p_k<\tau_{gap}\}$. We probe $k^\star=\arg\max_{k\in K}\mathrm{IG}_k$ with
-\begin{equation}
-\mathrm{IG}_k=H(p_k)-\sum_{y}P(y\mid p_k)\,H\big(\tilde p_k^{(y)}\big),
-\end{equation}
-where $P(y{=}1\mid p)=p(1-s)+(1-p)g$ and $H$ is binary entropy.
-
-\textbf{Retrieval.} Chunks carry concept tags. Query $q'=q\oplus\mathrm{terms}(c)\oplus\mathrm{terms}(W)\oplus\mathrm{desc}(A_c)$, where $W$ is the set of weak prerequisites; fused hybrid scores are reranked by $r'=r+\lambda|\mathrm{concepts}(d)\cap W|$.
-
-\textbf{Policy.} The policy $\pi(S_t,u_t)$ is an ordered list of inspectable rules over the target concept $c$:
-(1)~if $A_c\neq\emptyset$, refute the active misconception and ask its discriminating probe;
-(2)~if the student is struggling, search $\mathrm{anc}_2(c)$ for gap candidates with $p_k<\tau_{gap}=0.6$. A candidate with at least one observation is a confirmed gap: the policy descends to its root cause, probing its own unobserved prerequisites first, and then remediates that root cause. Otherwise it probes the candidate with maximal $\mathrm{IG}_k$ (if $\mathrm{IG}_k\ge 0.02$ bits), or, if there is none, gives a Socratic hint at level $h=\lceil H_{\max}(1-p_c)\rceil$ with $H_{\max}=3$;
-(3)~after a correct attempt, advance if $p_c\ge\tau_{m}=0.85$, otherwise ask another formative question;
-(4)~answer a question, concisely if $c$ is mastered, and check understanding when evidence is thin.
-\emph{Advance} picks the next concept in the zone of proximal development: not yet mastered, with every prerequisite mastered. Dependents of the concept just mastered are preferred. A misconception is active when $\mu_m\ge\tau_\mu=0.6$. Because Rule~1 takes priority, a misconception that the student keeps restating blocks the gap search; Sec.~\ref{sec:failures} analyzes this.
-
-\subsection{Hybrid Cited Retrieval and Grounding Critic}
+\subsection{Grounded Retrieval}
 \label{sec:method-retrieval}
-\textbf{Ingestion.} PDFs are split into pages with pypdf, and each page into 500-word chunks with a 50-word overlap. Lecture videos are transcribed with faster-whisper, and the segments are grouped into windows of at most 220 words that keep their timestamps. Each chunk gets a 768-dimensional \texttt{gemini-embedding-001} dense vector and a BM25 sparse vector. Both go into one Qdrant collection, filtered by class, alongside the file name, page or time span, and concept tags.
+PDF pages are split into 500-word chunks with a 50-word overlap. Lecture videos are transcribed with faster-whisper, a reimplementation of Whisper~\cite{radford2023whisper}, and grouped into windows of at most 220 words that keep their timestamps. Each chunk gets a 768-dimensional \texttt{gemini-embedding-001} vector and a BM25 sparse vector, stored in Qdrant with its file name, page or time span, and concept tags from a keyword match against the graph. Hybrid search runs both queries and fuses the two rankings with reciprocal rank fusion ($k=60$)~\cite{cormack2009rrf}. The generator receives the top six excerpts, numbered, and must cite them as $[n]$, so each statement points to a page the student can open. With the learner state on, the query is expanded with the names and keywords of the concepts the chosen move addresses and the descriptions of their active misconceptions, and chunks tagged with those concepts get a rank bonus.
 
-\textbf{Retrieval.} Hybrid search runs the dense and sparse queries separately and fuses their rankings with reciprocal rank fusion~\cite{cormack2009rrf} ($k=60$). Concept tags come from a keyword pass over each chunk, using the graph's per-concept keywords, with an optional LLM pass on top.
+\subsection{Grounding and Integrity Critic}
+\label{sec:method-critic}
+The Critic receives the question, the reply and the excerpts. An LLM splits the reply into atomic claims and judges each claim against \emph{only} the excerpts it cites, so an uncited claim is unsupported by construction. With supported fraction $f$, the Critic accepts when $f\ge 0.8$, abstains when no claim is supported, and otherwise returns a revision that drops or softens the unsupported claims. It also abstains when the question asks for graded work and the reply effectively solves it.
 
-\textbf{Citations and Critic.} The generator receives numbered excerpts and is instructed to cite them as $[n]$. The Critic splits the reply into atomic claims and checks each claim \emph{only} against the excerpts it cites, so an uncited claim is unsupported by construction. With supported fraction $f$, the Critic accepts when $f\ge\tau=0.8$. It abstains when $f=0$, or when the reply gives a complete solution to graded work. Otherwise it returns a revision that removes or softens the unsupported claims and keeps every remaining $[n]$ marker valid. If the Critic's own output is malformed, it fails closed to \emph{accept} and logs a warning. This favors availability over strictness, and we discuss the choice in Sec.~\ref{sec:failures}.
+Which excerpts a claim cites is decided \emph{in code}: the reply is split into sentences, and each sentence cites its own $[n]$ markers or, if it has none, those of its paragraph. The model only names the sentence each claim comes from. Our first version asked the model to copy each claim's markers; Sec.~\ref{sec:fail-critic} explains why that failed. If the Critic's own output does not parse, it fails open: the reply is kept and a warning is logged.
+
+\subsection{Learner State}
+For each concept $c$ the state $S_t$ stores a mastery probability $p_c$, a status (unknown, learning, mastered or misconception), active misconceptions $A_c$ with confidences $\mu_m$, and an observation count $n_c$. Every concept uses the BKT parameters $(P(L_0),T,s,g)=(0.3,0.1,0.1,0.2)$ and has a catalogue of misconceptions, each with a discriminating probe question. A diagnoser LLM reads the student's message, together with the probe it answers if there is one, and emits observations $o=(c,y,m,\kappa)$: a concept, correctness $y\in\{0,1\}$, an optional misconception, and a confidence $\kappa$. The BKT posterior
+\begin{equation}
+\tilde p^{(1)}=\frac{p(1-s)}{p(1-s)+(1-p)g},\qquad
+\tilde p^{(0)}=\frac{ps}{ps+(1-p)(1-g)}
+\end{equation}
+is blended by confidence and followed by the learning transition:
+\begin{equation}
+p'=\kappa\,\tilde p^{(y)}+(1-\kappa)\,p,\qquad p\leftarrow p'+(1-p')\,T .
+\end{equation}
+Misconception evidence accumulates as $\mu_m\leftarrow 1-(1-\mu_m)(1-\kappa)$; $m$ is active while $\mu_m\ge 0.6$ and weakens only when the student answers its probe correctly. Quiz answers enter the same update with $\kappa=1$.
+
+\subsection{Policy}
+The policy is a short, inspectable list of rules over the target concept $c$:
+\begin{enumerate}
+\item If $c$ has an active misconception, refute it and ask its discriminating probe.
+\item If the student is struggling, collect gap candidates: ancestors of $c$ within two hops with $p_k<0.6$. A candidate with at least one observation is a confirmed gap and is remediated, after its own unobserved prerequisites are probed to find the root cause. Otherwise probe the candidate with the largest expected information gain
+\begin{equation}
+\mathrm{IG}_k=H(p_k)-\sum_{y\in\{0,1\}}P(y\mid p_k)\,H\big(\tilde p_k^{(y)}\big),
+\end{equation}
+where $P(y{=}1\mid p)=p(1-s)+(1-p)g$ and $H$ is binary entropy, provided $\mathrm{IG}_k\ge 0.02$~bits; if no candidate qualifies, give a Socratic hint whose level (1--3) rises as $p_c$ falls.
+\item After a correct attempt, advance once $p_c\ge 0.85$; otherwise ask another formative question.
+\item Otherwise answer the question.
+\end{enumerate}
+\emph{Advance} moves to a concept in the zone of proximal development~\cite{vygotsky1978mind}: not yet mastered, with all prerequisites mastered. The same quantities drive the student's mastery map, its ``ready to learn'' suggestion, and an adaptive quiz that asks about the concept with the highest expected information gain.
 
 \subsection{Implementation}
-The web application is built on Next.js~16 with Supabase (Postgres with row-level security) for classes, learner states and the event log. Serverless Modal functions handle ingestion, retrieval and long-running authoring jobs. Vectors are stored in Qdrant, and PDFs, videos and transcripts in AWS S3. The models are Gemini~2.5 Flash-Lite, Flash and Pro, plus an open-weight GLM Flash model, called with JSON-mode structured outputs. The whole turn loop is a single headless function, which the app route and both experiment runners call with ablation flags for retrieval (none, dense or hybrid), the Critic (on or off) and memory (none, raw, summary or structured). Each external call has a timeout, so a turn fits within the 60\,s serverless limit.
-
-\textbf{Instructor authoring and quizzes.} Instructors no longer have to hand-write the graph. An in-app editor validates a draft live, shows its difference from the active graph, and publishes it atomically as a new version. A Modal job can also draft a graph from the class's lecture PDFs in three LLM passes: per-lecture concept extraction, a global merge, and prerequisite edges with a confidence score. It keeps only keywords that literally occur in the lecture text and breaks cycles by removing the lowest-confidence edge. The instructor then reviews and publishes the draft. A second job drafts multiple-choice questions grounded in retrieved pages, with distractors tagged by misconception, for the instructor to approve. Quiz answers are graded deterministically and update the same BKT state as the tutor, as observations with $\kappa=1$; the learner state's BKT guess and slip parameters account for guessing and careless errors. These tools are part of the system but are \emph{not} evaluated in Sec.~\ref{sec:experiments}, which uses the frozen course graph.
+The web app is built on Next.js with Supabase (Postgres with row-level security) for classes, learner states and an event log. Modal serverless functions handle ingestion, transcription and retrieval; Qdrant stores vectors and AWS S3 stores files. Tutor-side LLM calls run at temperature~0, and all of them except the summarizer request JSON output. Instructors can edit the prerequisite graph in the app, have an LLM draft it from the lecture PDFs, and approve AI-drafted quiz questions; these authoring tools are part of the product but are not evaluated here, and the experiments use the frozen hand-written graph.

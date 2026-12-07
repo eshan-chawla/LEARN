@@ -22,7 +22,9 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 REPO_DIR = Path(__file__).resolve().parents[1]
 RESULTS_DIR = REPO_DIR / "results"
-PAPER_DIR = REPO_DIR / "paper"
+# Pilot-era outputs. The final report's tables and figures come from paper/scripts/make_report_assets.py,
+# so these scripts write here instead of into paper/.
+OUT_DIR = REPO_DIR / "analysis" / "out"
 
 BOOTSTRAP_ITERS = 2000
 ALPHA = 0.05

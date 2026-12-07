@@ -10,3 +10,6 @@ qdrant/.env
 
 # Slides, presentation decks and planning notes live on the docs/presentation-and-notes branch
 docs/
+
+# Pilot-era analysis outputs (analysis/make_all.py); the paper uses paper/scripts/make_report_assets.py
+analysis/out/

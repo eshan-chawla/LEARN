@@ -146,13 +146,15 @@ modal deploy modal/app.py
 3. Add the Vercel URL to **Supabase** Auth URL Configuration (Site URL + Redirect URLs) and to the **S3 CORS** `AllowedOrigins`.
 4. The tutor route sets `maxDuration = 60`. If tutor replies time out on the Hobby plan, check Project → Settings → Functions.
 
-### 3.6 GLM check (optional, before using `glm-flash`)
+### 3.6 GLM / open-weight check (optional, before using `glm-flash`)
+The `glm-flash` slot calls any OpenAI-compatible host: Z.ai (the default `GLM_BASE_URL`), or e.g. Featherless with `GLM_BASE_URL=https://api.featherless.ai/v1` and a Hugging Face repo id as `GLM_MODEL_ID`.
 ```bash
 curl -s "$GLM_BASE_URL/chat/completions" -H "Authorization: Bearer $GLM_API_KEY" -H 'Content-Type: application/json' \
   -d '{"model":"'"$GLM_MODEL_ID"'","messages":[{"role":"user","content":"Reply with {\"ok\":true}"}],"response_format":{"type":"json_object"}}'
 ```
-- Expected: `choices[0].message.content` is JSON.
-- If `response_format` is rejected, note it. The tutor's parsers still accept fenced or plain JSON.
+- Expected: `choices[0].message.content` is JSON, and `usage` has token counts (Featherless pay-as-you-go also returns `usage.cost`, which the eval runners record).
+- If the host rejects `response_format` (HTTP 400), set `GLM_JSON_MODE=off`: every tutor call would otherwise fail. The tutor's parsers accept fenced or plain JSON.
+- Inline `<think>…</think>` reasoning from reasoning models is stripped before parsing, but prefer an instruct (non-reasoning) model.
 
 ### 3.7 First run: class, lectures, concept graph
 1. Open the app, sign up, then in the Supabase SQL Editor run:
@@ -194,13 +196,15 @@ Local development uses the same Supabase, S3, Qdrant and Modal services as produ
 ```bash
 cd learn
 npm run graph:build                                   # merge data/concept_graph parts → dl_course.json
-npm run eval:single -- --config A1 --limit 10         # pilot (A0 | A1 | A2 | A3)
-npm run eval:single -- --config A0                    # full benchmark, one config at a time
-npm run eval:traj -- --memory all --rag none --sim scripted --seed 1 --limit 2 --run-id smoke-scripted-s1   # M0–M2 smoke run
-cd .. && pip install -r analysis/requirements.txt && python analysis/make_all.py   # → paper/tables, paper/figures
+npm run eval:single -- --config A1 --bench single_turn_synth.jsonl --items st-s-001   # smoke test: one item
+npm run eval:single -- --config A0 --bench single_turn_synth.jsonl [--model gemini-2.5-pro]   # A0 | A1 | A2 | A3
+npm run eval:traj -- --memory all --rag none --sim scripted --seed 1 --run-id <id>   # M0–M2 on all personas
+npm run eval:quiz                                     # offline quiz simulation, no model calls
+cd .. && pip install -r analysis/requirements.txt && python3 paper/scripts/make_report_assets.py   # → paper/generated, paper/figures
 ```
 
-- Outputs go to `results/single_turn/<run-id>.jsonl` and `results/trajectories/<run-id>.jsonl`, each with a `.summary.json`. Commit them; the paper's numbers must come from these files.
+- Outputs go to `results/single_turn/<run-id>.jsonl` and `results/trajectories/<run-id>.jsonl`, each with a `.summary.json`. Commit them; the paper's numbers must come from these files. The report script reads the runs pinned at its top, so a new run changes the paper only when you pin it.
+- `--model` takes `gemini-2.5-flash-lite` (default), `gemini-2.5-flash`, `gemini-2.5-pro` or `glm-flash`; an unknown id is an error. Rows record tokens per stage, and the summary records the resolved model id (`GLM_MODEL_ID` for `glm-flash`). For Gemini Pro or a slow open-weight host, raise `ASK_AI_TIMEOUT_MS` (e.g. `ASK_AI_TIMEOUT_MS=90000 npm run eval:single -- ...`). Model calls are retried up to 3 times on 429, 5xx and timeouts.
 - A2/A3 and `--rag hybrid` need the hybrid collection layout (already in place) and `EVAL_CLASS_ID`. A0 and `--rag none` need only `GEMINI_API_KEY`.
 - Node 22.12 or newer is required (vitest can't load its config on older versions).
 

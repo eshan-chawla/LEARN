@@ -1,33 +1,43 @@
-% Shared TikZ architecture diagram (vector). Requires: \usepackage{tikz} \usetikzlibrary{arrows.meta,positioning}
+% LEARN turn pipeline (vector, TikZ). Needs \usetikzlibrary{arrows.meta,positioning,fit,backgrounds}.
 \begin{tikzpicture}[
   font=\scriptsize,
-  box/.style={draw, rounded corners=2pt, align=center, minimum height=8mm, minimum width=19mm, inner sep=2pt, fill=white},
-  new/.style={box, draw=blue!70!black, fill=blue!6, thick},
+  box/.style={draw=black!60, rounded corners=2pt, align=center, minimum height=9mm, minimum width=23mm, inner sep=2pt, fill=white},
+  state/.style={box, draw=blue!70!black, fill=blue!7, thick},
+  check/.style={box, draw=orange!80!black, fill=orange!9, thick},
   arr/.style={-{Stealth[length=1.6mm]}, semithick},
+  lbl/.style={font=\tiny, text=black!75, inner sep=1.5pt},
 ]
   % Row 1: understanding the student
-  \node[box] (q) at (0,0) {Student turn $u_t$};
-  \node[new] (diag) at (3.0,0) {Diagnoser\\(structured JSON)};
-  \node[new] (state) at (6.0,0) {Learner state $S_t$\\$p_c$, $\sigma_c$, $A_c$};
-  \node[new] (graph) at (6.0,1.3) {Prerequisite DAG\\$G=(C,E)$, $\mathcal{M}_c$};
-  \node[new] (policy) at (9.0,0) {Policy $\pi(S_t,u_t)$\\action $a_t$};
-  % Row 2: grounded generation
-  \node[new] (sret) at (0,-1.6) {State-conditioned\\query + rerank};
-  \node[box] (ret) at (3.0,-1.6) {Hybrid retrieval\\dense + BM25 (RRF)};
-  \node[box] (kb) at (3.0,-2.9) {Course KB (Qdrant)\\PDF pages, video spans};
-  \node[box] (gen) at (6.0,-1.6) {Executor LLM\\answer / hint / probe};
-  \node[new] (critic) at (9.0,-1.6) {Grounding \&\\integrity Critic};
-  \node[box] (out) at (9.0,-2.9) {Cited response};
+  \node[box]   (u)      at (0,0)     {Student message $u_t$};
+  \node[state] (diag)   at (3.7,0)   {Diagnoser LLM\\observations $o_t$};
+  \node[state] (state)  at (7.7,0)   {Learner state $S_t$\\BKT mastery $p_c$,\\misconceptions $A_c$};
+  \node[state] (policy) at (12.0,0)  {Rule policy\\chooses move $a_t$};
+  \node[state] (graph)  at (7.7,1.55) {Prerequisite graph $G$\\31 concepts, 50 edges};
 
-  \draw[arr] (q) -- (diag);
-  \draw[arr] (diag) -- node[above]{$o_t$} (state);
+  % Row 2: grounded generation and checking
+  \node[box]   (ret)    at (3.7,-2.3)  {Hybrid retrieval\\dense + BM25, RRF};
+  \node[box]   (gen)    at (7.7,-2.3)  {Generator LLM\\reply with $[n]$ citations};
+  \node[check] (critic) at (12.0,-2.3) {Critic: each claim vs.\\its cited excerpts,\\integrity check};
+
+  % Row 3
+  \node[box]   (kb)     at (3.7,-3.75)  {Course index (Qdrant)\\slide pages, transcripts};
+  \node[box]   (out)    at (12.0,-3.75) {Reply to the student};
+
+  \begin{scope}[on background layer]
+    \node[draw=blue!60!black, dashed, rounded corners=3pt, inner sep=6pt, fit=(diag)(state)(policy)(graph)] (m2) {};
+  \end{scope}
+  \node[font=\tiny, text=blue!60!black, anchor=south east] at (m2.north east) {structured memory (M2) only};
+
+  \draw[arr] (u) -- (diag);
+  \draw[arr] (diag) -- (state);
   \draw[arr] (graph) -- (state);
   \draw[arr] (state) -- (policy);
-  \draw[arr] (policy.south) -- ++(0,-0.35) -| (sret.north);
-  \draw[arr] (sret) -- (ret);
+  \draw[arr] (u.south) |- node[lbl, pos=0.75, above]{question} (ret.west);
   \draw[arr] (kb) -- (ret);
-  \draw[arr] (ret) -- (gen);
+  \draw[arr] (ret) -- node[lbl, below]{excerpts} (gen);
   \draw[arr] (gen) -- (critic);
-  \draw[arr] (critic) -- (out);
-  \draw[arr, dashed] (critic.north west) to[bend right=30] node[above]{revise} (gen.north east);
+  \draw[arr] (critic) -- node[lbl, right]{accept / revise / abstain} (out);
+  % State conditions the query; the policy's move instructs the generator.
+  \draw[arr] ([xshift=-4mm]state.south) -- ++(0,-0.75) -| node[lbl, pos=0.25, above]{conditioned query} ([xshift=4mm]ret.north);
+  \draw[arr] (policy.south) -- ++(0,-1.15) -| node[lbl, pos=0.25, above]{move $a_t$} ([xshift=4mm]gen.north);
 \end{tikzpicture}

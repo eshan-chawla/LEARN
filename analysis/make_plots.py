@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Vector PDF figures for the paper from committed results (J4).
 
-    python analysis/make_plots.py [--results results] [--out paper/figures] [--traj-run <runId>]
+    python analysis/make_plots.py [--results results] [--out analysis/out/figures] [--traj-run <runId>]
         [--personas p01-chain-rule-gap p02-dropout-overfitting-gap]
 
 Writes (each only when its inputs exist):
@@ -31,7 +31,7 @@ from common import (  # noqa: E402
     ABLATION_ORDER,
     CI,
     MEMORY_ORDER,
-    PAPER_DIR,
+    OUT_DIR,
     RESULTS_DIR,
     TrajectoryRun,
     calibration_pairs,
@@ -252,7 +252,7 @@ def _save(fig, path: Path, tight: bool = True) -> Path:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--results", type=Path, default=RESULTS_DIR)
-    parser.add_argument("--out", type=Path, default=PAPER_DIR / "figures")
+    parser.add_argument("--out", type=Path, default=OUT_DIR / "figures")
     parser.add_argument("--traj-run", default=None)
     parser.add_argument("--personas", nargs="+", default=["p01-chain-rule-gap", "p02-dropout-overfitting-gap"])
     args = parser.parse_args(argv)
