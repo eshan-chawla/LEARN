@@ -1,8 +1,0 @@
-# Build output (the deliverable is LEARN_final_report.pdf)
-main.pdf
-*.aux
-*.log
-*.bbl
-*.blg
-*.out
-__pycache__/
