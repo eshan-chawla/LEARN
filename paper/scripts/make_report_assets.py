@@ -123,6 +123,7 @@ MODEL_COLORS = {"gemini-2.5-flash-lite": "#2a78d6", "google/gemma-4-31B-it": "#1
 CONFIG_MARKER = {"A0": "o", "A2": "s", "A3": "^"}
 TEXT, MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3df"
 COLUMN = 3.5  # IEEE column width, inches
+PDF_METADATA = {"CreationDate": None}  # no timestamp, so a fresh clone rebuilds identical figures
 
 SEED, ITERS = 1, 2000
 
@@ -1101,7 +1102,7 @@ def fig_single_turn(st, out: Path, plt) -> None:
     order = [keys.index(k) for k in ("A0", "A3old", "A1", "A3", "A2")]
     ax.legend([handles[i] for i in order], [labels[i] for i in order], ncol=3, fontsize=6, loc="upper center",
               bbox_to_anchor=(0.5, 1.32), handlelength=1.2, columnspacing=0.8)
-    fig.savefig(out / "fig_single_turn.pdf")
+    fig.savefig(out / "fig_single_turn.pdf", metadata=PDF_METADATA)
     plt.close(fig)
 
 
@@ -1131,7 +1132,7 @@ def fig_latency(st, out: Path, plt) -> None:
     order = [labels.index(x) for x in ("retrieve", "generate", "critic", "end-to-end p95")]
     ax.legend([handles[i] for i in order], ["retrieve", "generate", "critic", "end-to-end p95"], ncol=4, fontsize=6,
               loc="upper center", bbox_to_anchor=(0.4, 1.22), handlelength=1.2, columnspacing=0.8)
-    fig.savefig(out / "fig_latency.pdf")
+    fig.savefig(out / "fig_latency.pdf", metadata=PDF_METADATA)
     plt.close(fig)
 
 
@@ -1163,7 +1164,7 @@ def fig_models(md, out: Path, plt) -> None:
     fig.tight_layout(w_pad=0.8, rect=(0, 0, 1, 0.88))
     fig.legend(handles=handles, ncol=6, fontsize=5.5, loc="upper center", bbox_to_anchor=(0.5, 1.0),
                handlelength=1.4, columnspacing=0.7, handletextpad=0.4)
-    fig.savefig(out / "fig_models.pdf")
+    fig.savefig(out / "fig_models.pdf", metadata=PDF_METADATA)
     plt.close(fig)
 
 
@@ -1197,7 +1198,7 @@ def fig_memory(tr, out: Path, plt) -> None:
     b.set_title("Counts over personas", fontsize=7)
     b.legend(fontsize=5.5, loc="upper left", handlelength=1.0, borderaxespad=0.1)
     fig.tight_layout(w_pad=0.8)
-    fig.savefig(out / "fig_memory.pdf")
+    fig.savefig(out / "fig_memory.pdf", metadata=PDF_METADATA)
     plt.close(fig)
 
 
@@ -1219,7 +1220,7 @@ def fig_quiz(qz, out: Path, plt) -> None:
     fig.tight_layout(w_pad=0.8, rect=(0, 0.1, 1, 1))
     handles, labels = a.get_legend_handles_labels()
     fig.legend(handles, labels, ncol=3, fontsize=6, loc="lower center", bbox_to_anchor=(0.5, -0.01), handlelength=2.0)
-    fig.savefig(out / "fig_quiz.pdf")
+    fig.savefig(out / "fig_quiz.pdf", metadata=PDF_METADATA)
     plt.close(fig)
 
 
