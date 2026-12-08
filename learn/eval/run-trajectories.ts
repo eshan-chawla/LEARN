@@ -16,7 +16,7 @@ import { DEFAULT_ASK_AI_MODEL, type AskAiModel } from '@/lib/ask-ai/models';
 import type { ConceptGraph } from '@/lib/tutor/concept-graph';
 import { loadConceptGraph } from '@/lib/tutor/graph-io';
 import { createSession, runTutorTurn, type MemoryMode, type RagMode, type TutorConfig, type TutorDeps } from '@/lib/tutor/pipeline';
-import { createEvalDeps, EVAL_RETRIES, requireModel } from '@/eval/configs';
+import { createEvalDeps, EVAL_RETRIES, modelSlug, requireModel } from '@/eval/configs';
 import { appendJsonl, codeVersion, newRunId, readJsonl, repoPath } from '@/eval/io';
 import { assertValidPersonas, loadPersonas } from '@/eval/personas';
 import { simulateStudentTurn, type CompleteText, type TutorView } from '@/eval/simulated-student';
@@ -194,7 +194,7 @@ async function main() {
   if (values.limit) personas = personas.slice(0, Number(values.limit));
   if (personas.length === 0) throw new Error('No personas selected.');
 
-  const runId = values['run-id'] ?? newRunId(`traj-${sim}-s${seed}-${model}`);
+  const runId = values['run-id'] ?? newRunId(`traj-${sim}-s${seed}-${modelSlug(model)}`);
   const outPath = repoPath('results', 'trajectories', `${runId}.jsonl`);
   // The Critic comes with the deps (system model); the pipeline only calls it when --critic is set.
   const meter = new UsageMeter({ retries: EVAL_RETRIES, log: (message) => console.error(message) });

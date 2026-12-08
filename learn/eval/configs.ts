@@ -1,3 +1,4 @@
+import { resolvedModelId } from '@/lib/ask-ai/chat-provider';
 import { ASK_AI_MODELS, type AskAiModel } from '@/lib/ask-ai/models';
 import { createTutorDeps, makeComplete, makeModelCritic, type ModelCallHooks } from '@/lib/tutor/app-deps';
 import type { CritiqueFn } from '@/lib/tutor/critic-types';
@@ -33,6 +34,11 @@ export function requireModel(value: string | undefined, flag: string): AskAiMode
   const known = ASK_AI_MODELS.map((model) => model.id);
   if (!known.includes(value as AskAiModel)) throw new Error(`Unknown ${flag} ${value}; use one of ${known.join(', ')}`);
   return value as AskAiModel;
+}
+
+/** The model id a run actually requests (GLM_MODEL_ID for the open-weight slot), safe in a file name. */
+export function modelSlug(model: AskAiModel): string {
+  return resolvedModelId(model).replace(/[^A-Za-z0-9.-]+/g, '-');
 }
 
 export { makeComplete, makeModelCritic };

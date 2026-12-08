@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { requireModel } from '@/eval/configs';
+import { afterEach, describe, expect, it } from 'vitest';
+import { modelSlug, requireModel } from '@/eval/configs';
+import { ASK_AI_PICKER_MODELS } from '@/lib/ask-ai/models';
 import { summarizeUsage, UsageMeter } from '@/eval/usage-meter';
 
 const usage = (promptTokens: number, outputTokens: number, thoughtsTokens = 0, costUsd?: number) => ({
@@ -73,5 +74,22 @@ describe('requireModel', () => {
     expect(requireModel('glm-flash', '--model')).toBe('glm-flash');
     expect(() => requireModel('glm-4.5-flash', '--model')).toThrow(/Unknown --model glm-4.5-flash/);
     expect(() => requireModel(undefined, '--judge-model')).toThrow(/--judge-model/);
+    expect(requireModel('gemini-3.5-flash-lite', '--judge-model')).toBe('gemini-3.5-flash-lite');
+  });
+
+  it('keeps the eval-only judge out of the app picker', () => {
+    expect(ASK_AI_PICKER_MODELS.map((model) => model.id)).not.toContain('gemini-3.5-flash-lite');
+    expect(ASK_AI_PICKER_MODELS.map((model) => model.id)).toContain('gemini-2.5-flash-lite');
+  });
+});
+
+describe('modelSlug', () => {
+  const env = { ...process.env };
+  afterEach(() => { process.env = { ...env }; });
+
+  it('names the open-weight slot by its configured model, safe for a file name', () => {
+    process.env.GLM_MODEL_ID = 'google/gemma-4-31B-it';
+    expect(modelSlug('glm-flash')).toBe('google-gemma-4-31B-it');
+    expect(modelSlug('gemini-2.5-flash-lite')).toBe('gemini-2.5-flash-lite');
   });
 });

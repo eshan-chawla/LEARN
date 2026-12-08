@@ -1,7 +1,7 @@
 /**
  * Single-turn ablation runner (A0–A3).
  *   npx tsx --env-file=.env.local eval/run-single-turn.ts --config A1 [--limit 10]
- *        [--model gemini-2.5-flash-lite] [--judge-model gemini-2.5-flash] [--bench single_turn_synth.jsonl]
+ *        [--model gemini-2.5-flash-lite] [--judge-model gemini-3.5-flash-lite] [--bench single_turn_synth.jsonl]
  *        [--items st-s-050,st-s-051]
  * Reads data/benchmark/single_turn.jsonl (or --bench), writes results/single_turn/<runId>.jsonl + .summary.json.
  * Requires EVAL_CLASS_ID (the class holding the uploaded lecture PDFs) unless --config A0.
@@ -15,7 +15,7 @@ import { DEFAULT_ASK_AI_MODEL } from '@/lib/ask-ai/models';
 import type { RetrievalHit } from '@/lib/retrieval/types';
 import { loadConceptGraph } from '@/lib/tutor/graph-io';
 import { createSession, runTutorTurn } from '@/lib/tutor/pipeline';
-import { ABLATIONS, createEvalDeps, EVAL_RETRIES, makeComplete, makeModelCritic, requireModel, type AblationId } from '@/eval/configs';
+import { ABLATIONS, createEvalDeps, EVAL_RETRIES, makeComplete, makeModelCritic, modelSlug, requireModel, type AblationId } from '@/eval/configs';
 import { appendJsonl, codeVersion, newRunId, readJsonl, repoPath } from '@/eval/io';
 import { judgeCorrectness } from '@/eval/judge';
 import {
@@ -42,7 +42,8 @@ async function main() {
       config: { type: 'string', default: 'A1' },
       limit: { type: 'string' },
       model: { type: 'string', default: DEFAULT_ASK_AI_MODEL },
-      'judge-model': { type: 'string', default: 'gemini-2.5-flash' },
+      // gemini-2.5-flash until Dec 7, 2026; Google had been serving it with gemini-3.5-flash-lite since Dec 1.
+      'judge-model': { type: 'string', default: 'gemini-3.5-flash-lite' },
       // Benchmark file under data/benchmark/ (default: the hand-written single_turn.jsonl).
       bench: { type: 'string', default: 'single_turn.jsonl' },
       // Comma-separated item ids: re-run only these (e.g. items lost to a rate limit), then merge.
@@ -67,7 +68,7 @@ async function main() {
   if (only && selected.length !== only.size) throw new Error(`--items: unknown id(s) ${[...only].filter((id) => !selected.some((item) => item.id === id)).join(', ')}`);
   const items = values.limit ? selected.slice(0, Number(values.limit)) : selected;
   const benchPart = bench === 'single_turn.jsonl' ? '' : `-${bench.replace(/\.jsonl$/, '')}`;
-  const runId = newRunId(`${configId}${benchPart}-${model}`);
+  const runId = newRunId(`${configId}${benchPart}-${modelSlug(model)}`);
   const outPath = repoPath('results', 'single_turn', `${runId}.jsonl`);
   const scored: ScoredRow[] = [];
   const scoredUsage: UsageByStage[] = [];

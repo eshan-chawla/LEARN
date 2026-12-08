@@ -28,7 +28,19 @@ export const ASK_AI_MODELS = [
     label: 'GLM Flash',
     description: 'Open-weight model (set GLM_MODEL_ID)',
   },
+  {
+    // The evaluation judge. Since Dec 1, 2026 Google serves gemini-2.5-flash requests with this
+    // model, so naming it directly keeps the judge of earlier runs while saying what it is.
+    id: 'gemini-3.5-flash-lite',
+    provider: 'gemini',
+    label: 'Gemini 3.5 Flash-Lite',
+    description: 'Evaluation judge',
+    pickable: false,
+  },
 ] as const;
+
+/** Models offered in the app's model picker; the rest are for the eval harness only. */
+export const ASK_AI_PICKER_MODELS = ASK_AI_MODELS.filter((model) => !('pickable' in model) || model.pickable);
 
 export const ASK_AI_GEMINI_MODELS = ASK_AI_MODELS.filter((model) => model.provider === 'gemini');
 

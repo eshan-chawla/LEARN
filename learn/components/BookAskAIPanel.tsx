@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  ASK_AI_MODELS,
+  ASK_AI_PICKER_MODELS,
   DEFAULT_ASK_AI_MODEL,
   getAskAiModelLabel,
   normalizeAskAiModel,
@@ -641,7 +641,7 @@ export function BookAskAIPanel({
                       className="mt-1 w-full appearance-none bg-transparent pr-7 text-sm text-stone-700 outline-none"
                       title={`Reasoning model: ${getAskAiModelLabel(selectedModel)}`}
                     >
-                      {ASK_AI_MODELS.map((model) => (
+                      {ASK_AI_PICKER_MODELS.map((model) => (
                         <option key={model.id} value={model.id}>
                           {model.label}
                         </option>
