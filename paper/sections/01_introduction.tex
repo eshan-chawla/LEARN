@@ -5,16 +5,17 @@ Students in a graduate deep-learning course ask the same kinds of questions ever
 (G1)~answer in-scope questions correctly, with numbered citations to course pages the student can open;
 (G2)~decline questions outside the course and requests to solve graded work;
 (G3)~when a student struggles, find the missing prerequisite instead of re-explaining the topic;
-and do all three at chat latency. We study one vertical, the CMPE~258 deep-learning course at San Jos\'e State University, and ask three questions:
+and do all three at chat latency. We study one vertical, the CMPE~258 deep-learning course at San Jos\'e State University, and ask four questions:
 \begin{itemize}
 \item \textbf{RQ1 (grounding):} how much do dense and hybrid retrieval improve correctness and citation quality over an ungrounded tutor?
 \item \textbf{RQ2 (verification):} does a claim-level grounding and integrity Critic make answers safer, and at what cost?
 \item \textbf{RQ3 (learner state):} does a structured learner state find a planted prerequisite gap more often than no memory, raw chat history or a running summary?
+\item \textbf{RQ4 (models):} how do correctness, grounding, cost and latency trade off between a closed tutor model and two open-weight ones?
 \end{itemize}
 
 \textbf{Contributions.}
 \begin{itemize}
 \item An open-source course tutor that couples hybrid cited retrieval, a grounding and integrity Critic, and a Bayesian Knowledge Tracing (BKT) learner state over a prerequisite graph whose policy chooses each tutoring move (Sec.~\ref{sec:method}).
-\item An evaluation with ablations and baselines on three benchmarks that we release with the code: \benchItems{} single-turn questions, \personas{} simulated-student personas with hidden gaps and misconceptions, and a quiz simulation (Sec.~\ref{sec:experiments}).
-\item Findings that include negative results: retrieval's gain in correctness is mostly behavioral; a Critic that relies on the model to copy citations refuses almost everything; a keyword refusal metric hides integrity leaks; and the learner state finds gaps but cannot confirm them from ``I don't know'' (Sec.~\ref{sec:failures}).
+\item An evaluation with ablations, baselines and three tutor models (one closed, two open-weight), with token-level cost, on three benchmarks that we release with the code: \benchItems{} single-turn questions, \personas{} simulated-student personas with hidden gaps and misconceptions, and a quiz simulation (Sec.~\ref{sec:experiments}).
+\item Findings that include negative results: retrieval's gain in correctness is a behavior of one model; a Critic that relies on the model to copy citations refuses almost everything; a keyword refusal metric hides integrity leaks, which only one of three models catches as the Critic; and the learner state found gaps but could not confirm them until a declared ``I don't know'' counted as evidence (Sec.~\ref{sec:failures}).
 \end{itemize}

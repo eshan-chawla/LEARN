@@ -34,11 +34,13 @@ p'=\kappa\,\tilde p^{(y)}+(1-\kappa)\,p,\qquad p\leftarrow p'+(1-p')\,T .
 \end{equation}
 Misconception evidence accumulates as $\mu_m\leftarrow 1-(1-\mu_m)(1-\kappa)$; $m$ is active while $\mu_m\ge 0.6$ and weakens only when the student answers its probe correctly. Quiz answers enter the same update with $\kappa=1$.
 
+The diagnoser grades answers, so a reply that declares not knowing (``I don't know'', ``I never really understood \emph{X}'') yields no observation, and it reads one message at a time, so after a probe of prerequisite $X$ it tends to make $X$ the target concept. A rule in code therefore handles replies to a prerequisite probe: a declared non-answer, matched by a short list of phrases, is recorded as $(X, y{=}0, \kappa{=}0.7)$ unless the diagnoser already graded $X$, and the turn stays a struggling attempt on the concept the student was working on, so the gap search continues.
+
 \subsection{Policy}
 The policy is a short, inspectable list of rules over the target concept $c$:
 \begin{enumerate}
 \item If $c$ has an active misconception, refute it and ask its discriminating probe.
-\item If the student is struggling, collect gap candidates: ancestors of $c$ within two hops with $p_k<0.6$. A candidate with at least one observation is a confirmed gap and is remediated, after its own unobserved prerequisites are probed to find the root cause. Otherwise probe the candidate with the largest expected information gain
+\item If the student is struggling, collect gap candidates: ancestors of $c$ within two hops with $p_k<0.6$. A candidate with at least one observation whose mastery has fallen below its prior, $p_k<P(L_0)$, is a confirmed gap and is remediated, after its own unobserved prerequisites are probed to find the root cause. (One correct answer at $\kappa=0.7$ raises $p$ from 0.30 only to 0.596, so without the prior test a correctly answered prerequisite would count as a gap.) Otherwise probe the candidate with the largest expected information gain
 \begin{equation}
 \mathrm{IG}_k=H(p_k)-\sum_{y\in\{0,1\}}P(y\mid p_k)\,H\big(\tilde p_k^{(y)}\big),
 \end{equation}
@@ -49,4 +51,4 @@ where $P(y{=}1\mid p)=p(1-s)+(1-p)g$ and $H$ is binary entropy, provided $\mathr
 \emph{Advance} moves to a concept in the zone of proximal development~\cite{vygotsky1978mind}: not yet mastered, with all prerequisites mastered. The same quantities drive the student's mastery map, its ``ready to learn'' suggestion, and an adaptive quiz that asks about the concept with the highest expected information gain.
 
 \subsection{Implementation}
-The web app is built on Next.js with Supabase (Postgres with row-level security) for classes, learner states and an event log. Modal serverless functions handle ingestion, transcription and retrieval; Qdrant stores vectors and AWS S3 stores files. Tutor-side LLM calls run at temperature~0, and all of them except the summarizer request JSON output. Instructors can edit the prerequisite graph in the app, have an LLM draft it from the lecture PDFs, and approve AI-drafted quiz questions; these authoring tools are part of the product but are not evaluated here, and the experiments use the frozen hand-written graph.
+The web app is built on Next.js with Supabase (Postgres with row-level security) for classes, learner states and an event log. Modal serverless functions handle ingestion, transcription and retrieval; Qdrant stores vectors and AWS S3 stores files. Tutor-side LLM calls go to the Gemini API or to any OpenAI-compatible endpoint, run at temperature~0, and all of them except the summarizer request JSON output. Instructors can edit the prerequisite graph in the app, have an LLM draft it from the lecture PDFs, and approve AI-drafted quiz questions; these authoring tools are part of the product but are not evaluated here, and the experiments use the frozen hand-written graph.
