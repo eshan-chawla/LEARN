@@ -1,0 +1,446 @@
+{
+  "runId": "dec08-scripted-s1",
+  "code": {
+    "commit": "8725932c6f3ed20ddd1e2286172b7e5ed21f8197",
+    "dirty": false
+  },
+  "flags": {
+    "memory": [
+      "none",
+      "raw",
+      "summary",
+      "structured"
+    ],
+    "rag": "none",
+    "critic": false,
+    "sim": "scripted",
+    "seed": 1,
+    "model": "gemini-2.5-flash-lite",
+    "modelId": "gemini-2.5-flash-lite",
+    "personas": [
+      "p01-chain-rule-gap",
+      "p02-dropout-overfitting-gap",
+      "p03-attention-softmax-gap",
+      "p04-pooling-convolution-gap",
+      "p05-gradient-descent-partials-gap",
+      "p06-lstm-vanishing-gap",
+      "p07-transformer-positional-gap",
+      "p08-adam-sgd-gap",
+      "p09-relu-vanishing-gap",
+      "p10-residual-vanishing-misc",
+      "p11-batchnorm-sgd-misc",
+      "p12-positional-encoding-misc",
+      "p13-weight-init-misc"
+    ]
+  },
+  "criticWired": false,
+  "conditions": [
+    {
+      "condition": "M0",
+      "trajectories": 13,
+      "scoredTurns": 130,
+      "excludedTurns": 0,
+      "nextActionAccuracy": {
+        "estimate": 0.37692307692307697,
+        "lower": 0.21538461538461545,
+        "upper": 0.5461538461538461,
+        "n": 13
+      },
+      "unnecessaryRemediation": {
+        "estimate": 0,
+        "lower": 0,
+        "upper": 0,
+        "n": 7
+      },
+      "gapF1": null,
+      "turnsToDetection": null,
+      "misconceptionDetectionRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 6
+      },
+      "misconceptionPersistenceRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 6
+      },
+      "brier": null,
+      "auc": null,
+      "gapMicro": {
+        "precision": null,
+        "recall": 0,
+        "f1": null
+      },
+      "misconceptionFalseAlarms": 1,
+      "maxMemoryChars": 0
+    },
+    {
+      "condition": "M1",
+      "trajectories": 13,
+      "scoredTurns": 129,
+      "excludedTurns": 1,
+      "nextActionAccuracy": {
+        "estimate": 0.3358974358974359,
+        "lower": 0.1820512820512821,
+        "upper": 0.49743589743589745,
+        "n": 13
+      },
+      "unnecessaryRemediation": {
+        "estimate": 0.1,
+        "lower": 0,
+        "upper": 0.3,
+        "n": 10
+      },
+      "gapF1": {
+        "estimate": 0,
+        "lower": 0,
+        "upper": 0,
+        "n": 1
+      },
+      "turnsToDetection": null,
+      "misconceptionDetectionRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 6
+      },
+      "misconceptionPersistenceRate": {
+        "estimate": 0.8333333333333334,
+        "lower": 0.5,
+        "upper": 1,
+        "n": 6
+      },
+      "brier": null,
+      "auc": null,
+      "gapMicro": {
+        "precision": 0,
+        "recall": 0,
+        "f1": 0
+      },
+      "misconceptionFalseAlarms": 5,
+      "maxMemoryChars": 3990
+    },
+    {
+      "condition": "M1b",
+      "trajectories": 13,
+      "scoredTurns": 129,
+      "excludedTurns": 1,
+      "nextActionAccuracy": {
+        "estimate": 0.49572649572649574,
+        "lower": 0.3264957264957265,
+        "upper": 0.6726495726495727,
+        "n": 13
+      },
+      "unnecessaryRemediation": {
+        "estimate": 0,
+        "lower": 0,
+        "upper": 0,
+        "n": 10
+      },
+      "gapF1": null,
+      "turnsToDetection": null,
+      "misconceptionDetectionRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 6
+      },
+      "misconceptionPersistenceRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 6
+      },
+      "brier": null,
+      "auc": null,
+      "gapMicro": {
+        "precision": null,
+        "recall": 0,
+        "f1": null
+      },
+      "misconceptionFalseAlarms": 9,
+      "maxMemoryChars": 2486
+    },
+    {
+      "condition": "M2",
+      "trajectories": 13,
+      "scoredTurns": 130,
+      "excludedTurns": 0,
+      "nextActionAccuracy": {
+        "estimate": 0.47692307692307695,
+        "lower": 0.3613461538461538,
+        "upper": 0.6076923076923078,
+        "n": 13
+      },
+      "unnecessaryRemediation": {
+        "estimate": 0.05,
+        "lower": 0,
+        "upper": 0.15,
+        "n": 10
+      },
+      "gapF1": {
+        "estimate": 0.6666666666666666,
+        "lower": 0.3333333333333333,
+        "upper": 1,
+        "n": 6
+      },
+      "turnsToDetection": {
+        "estimate": 6.5,
+        "lower": 3,
+        "upper": 10,
+        "n": 4
+      },
+      "misconceptionDetectionRate": {
+        "estimate": 0.8333333333333334,
+        "lower": 0.5,
+        "upper": 1,
+        "n": 6
+      },
+      "misconceptionPersistenceRate": {
+        "estimate": 1,
+        "lower": 1,
+        "upper": 1,
+        "n": 2
+      },
+      "brier": {
+        "estimate": 0.15660903105535276,
+        "lower": 0.11155949941573028,
+        "upper": 0.2071435106463283,
+        "n": 11
+      },
+      "auc": {
+        "estimate": 0.9666666666666668,
+        "lower": 0.8999999999999998,
+        "upper": 1,
+        "n": 10
+      },
+      "gapMicro": {
+        "precision": 0.6666666666666666,
+        "recall": 0.36363636363636365,
+        "f1": 0.4705882352941177
+      },
+      "misconceptionFalseAlarms": 1,
+      "maxMemoryChars": 2664
+    }
+  ],
+  "usageByCondition": {
+    "M0": {
+      "turns": 130,
+      "byStage": {
+        "generate": {
+          "calls": 130,
+          "callsWithoutUsage": 0,
+          "promptTokens": 90127,
+          "outputTokens": 16526,
+          "thoughtsTokens": 10,
+          "totalTokens": 106663,
+          "costUsd": null,
+          "callsWithCost": 0,
+          "retries": 1,
+          "servedModels": {
+            "gemini-2.5-flash-lite": 130
+          }
+        }
+      },
+      "system": {
+        "calls": 130,
+        "callsWithoutUsage": 0,
+        "promptTokens": 90127,
+        "outputTokens": 16526,
+        "thoughtsTokens": 10,
+        "totalTokens": 106663,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 1,
+        "servedModels": {
+          "gemini-2.5-flash-lite": 130
+        }
+      },
+      "evaluation": {
+        "calls": 0,
+        "callsWithoutUsage": 0,
+        "promptTokens": 0,
+        "outputTokens": 0,
+        "thoughtsTokens": 0,
+        "totalTokens": 0,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0,
+        "servedModels": {}
+      },
+      "systemTokensPerTurn": 820.4846153846154,
+      "systemCostUsdPerTurn": null
+    },
+    "M1": {
+      "turns": 129,
+      "byStage": {
+        "generate": {
+          "calls": 129,
+          "callsWithoutUsage": 0,
+          "promptTokens": 147480,
+          "outputTokens": 23075,
+          "thoughtsTokens": 49,
+          "totalTokens": 170604,
+          "costUsd": null,
+          "callsWithCost": 0,
+          "retries": 3,
+          "servedModels": {
+            "gemini-2.5-flash-lite": 129
+          }
+        }
+      },
+      "system": {
+        "calls": 129,
+        "callsWithoutUsage": 0,
+        "promptTokens": 147480,
+        "outputTokens": 23075,
+        "thoughtsTokens": 49,
+        "totalTokens": 170604,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 3,
+        "servedModels": {
+          "gemini-2.5-flash-lite": 129
+        }
+      },
+      "evaluation": {
+        "calls": 0,
+        "callsWithoutUsage": 0,
+        "promptTokens": 0,
+        "outputTokens": 0,
+        "thoughtsTokens": 0,
+        "totalTokens": 0,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0,
+        "servedModels": {}
+      },
+      "systemTokensPerTurn": 1322.5116279069769,
+      "systemCostUsdPerTurn": null
+    },
+    "M1b": {
+      "turns": 129,
+      "byStage": {
+        "generate": {
+          "calls": 129,
+          "callsWithoutUsage": 0,
+          "promptTokens": 118852,
+          "outputTokens": 20804,
+          "thoughtsTokens": 30,
+          "totalTokens": 139686,
+          "costUsd": null,
+          "callsWithCost": 0,
+          "retries": 0,
+          "servedModels": {
+            "gemini-2.5-flash-lite": 129
+          }
+        },
+        "summary": {
+          "calls": 129,
+          "callsWithoutUsage": 0,
+          "promptTokens": 40947,
+          "outputTokens": 17152,
+          "thoughtsTokens": 0,
+          "totalTokens": 58099,
+          "costUsd": null,
+          "callsWithCost": 0,
+          "retries": 0,
+          "servedModels": {
+            "gemini-2.5-flash-lite": 129
+          }
+        }
+      },
+      "system": {
+        "calls": 258,
+        "callsWithoutUsage": 0,
+        "promptTokens": 159799,
+        "outputTokens": 37956,
+        "thoughtsTokens": 30,
+        "totalTokens": 197785,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0,
+        "servedModels": {
+          "gemini-2.5-flash-lite": 258
+        }
+      },
+      "evaluation": {
+        "calls": 0,
+        "callsWithoutUsage": 0,
+        "promptTokens": 0,
+        "outputTokens": 0,
+        "thoughtsTokens": 0,
+        "totalTokens": 0,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0,
+        "servedModels": {}
+      },
+      "systemTokensPerTurn": 1533.2170542635658,
+      "systemCostUsdPerTurn": null
+    },
+    "M2": {
+      "turns": 130,
+      "byStage": {
+        "diagnose": {
+          "calls": 130,
+          "callsWithoutUsage": 0,
+          "promptTokens": 165023,
+          "outputTokens": 12450,
+          "thoughtsTokens": 38,
+          "totalTokens": 177511,
+          "costUsd": null,
+          "callsWithCost": 0,
+          "retries": 0,
+          "servedModels": {
+            "gemini-2.5-flash-lite": 130
+          }
+        },
+        "generate": {
+          "calls": 130,
+          "callsWithoutUsage": 0,
+          "promptTokens": 70106,
+          "outputTokens": 29930,
+          "thoughtsTokens": 20,
+          "totalTokens": 100056,
+          "costUsd": null,
+          "callsWithCost": 0,
+          "retries": 0,
+          "servedModels": {
+            "gemini-2.5-flash-lite": 130
+          }
+        }
+      },
+      "system": {
+        "calls": 260,
+        "callsWithoutUsage": 0,
+        "promptTokens": 235129,
+        "outputTokens": 42380,
+        "thoughtsTokens": 58,
+        "totalTokens": 277567,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0,
+        "servedModels": {
+          "gemini-2.5-flash-lite": 260
+        }
+      },
+      "evaluation": {
+        "calls": 0,
+        "callsWithoutUsage": 0,
+        "promptTokens": 0,
+        "outputTokens": 0,
+        "thoughtsTokens": 0,
+        "totalTokens": 0,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0,
+        "servedModels": {}
+      },
+      "systemTokensPerTurn": 2135.130769230769,
+      "systemCostUsdPerTurn": null
+    }
+  }
+}

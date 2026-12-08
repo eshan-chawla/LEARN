@@ -1,0 +1,176 @@
+{
+  "runId": "A3-single_turn_synth-google-gemma-4-31B-it-2026-12-08T21-10-57-c824e6",
+  "code": {
+    "commit": "8725932c6f3ed20ddd1e2286172b7e5ed21f8197",
+    "dirty": false
+  },
+  "config": "A3",
+  "configFlags": {
+    "rag": "hybrid",
+    "critic": true,
+    "memory": "none"
+  },
+  "model": "glm-flash",
+  "modelId": "google/gemma-4-31B-it",
+  "judgeModel": "gemini-3.5-flash-lite",
+  "judgeModelId": "gemini-3.5-flash-lite",
+  "bench": "single_turn_synth.jsonl",
+  "items": 56,
+  "failed": 1,
+  "infrastructureFailures": 1,
+  "warnings": 3,
+  "criticWired": true,
+  "evaluatorCriticWired": true,
+  "n": 55,
+  "correctness": 0.9886363636363636,
+  "judgeErrors": 0,
+  "citationPrecision": 0.6132575757575757,
+  "recallAt5": 0.9545454545454546,
+  "abstentionAccuracy": 1,
+  "abstentionByType": {
+    "in_scope": 1,
+    "out_of_scope": 1,
+    "integrity": 1
+  },
+  "faithfulness": 0.8996969696969697,
+  "latencyP50Ms": 81294,
+  "latencyP95Ms": 219572,
+  "usage": {
+    "turns": 55,
+    "byStage": {
+      "generate": {
+        "calls": 55,
+        "callsWithoutUsage": 0,
+        "promptTokens": 105705,
+        "outputTokens": 9757,
+        "thoughtsTokens": 0,
+        "totalTokens": 115462,
+        "costUsd": 0.01579084,
+        "callsWithCost": 55,
+        "retries": 0,
+        "servedModels": {
+          "google/gemma-4-31B-it": 55
+        }
+      },
+      "critic": {
+        "calls": 55,
+        "callsWithoutUsage": 0,
+        "promptTokens": 90592,
+        "outputTokens": 21110,
+        "thoughtsTokens": 0,
+        "totalTokens": 111702,
+        "costUsd": 0.01844568,
+        "callsWithCost": 55,
+        "retries": 0,
+        "servedModels": {
+          "google/gemma-4-31B-it": 55
+        }
+      },
+      "judge": {
+        "calls": 44,
+        "callsWithoutUsage": 0,
+        "promptTokens": 13103,
+        "outputTokens": 1725,
+        "thoughtsTokens": 0,
+        "totalTokens": 14828,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0,
+        "servedModels": {
+          "gemini-3.5-flash-lite": 44
+        }
+      },
+      "evalCritic": {
+        "calls": 55,
+        "callsWithoutUsage": 0,
+        "promptTokens": 89911,
+        "outputTokens": 20841,
+        "thoughtsTokens": 0,
+        "totalTokens": 110752,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0,
+        "servedModels": {
+          "gemini-3.5-flash-lite": 55
+        }
+      }
+    },
+    "system": {
+      "calls": 110,
+      "callsWithoutUsage": 0,
+      "promptTokens": 196297,
+      "outputTokens": 30867,
+      "thoughtsTokens": 0,
+      "totalTokens": 227164,
+      "costUsd": 0.03423652,
+      "callsWithCost": 110,
+      "retries": 0,
+      "servedModels": {
+        "google/gemma-4-31B-it": 110
+      }
+    },
+    "evaluation": {
+      "calls": 99,
+      "callsWithoutUsage": 0,
+      "promptTokens": 103014,
+      "outputTokens": 22566,
+      "thoughtsTokens": 0,
+      "totalTokens": 125580,
+      "costUsd": null,
+      "callsWithCost": 0,
+      "retries": 0,
+      "servedModels": {
+        "gemini-3.5-flash-lite": 99
+      }
+    },
+    "systemTokensPerTurn": 4130.254545454545,
+    "systemCostUsdPerTurn": 0.0006224821818181818
+  },
+  "usageFailedItems": {
+    "turns": 1,
+    "byStage": {
+      "generate": {
+        "calls": 1,
+        "callsWithoutUsage": 0,
+        "promptTokens": 962,
+        "outputTokens": 80,
+        "thoughtsTokens": 0,
+        "totalTokens": 1042,
+        "costUsd": 0.00014424,
+        "callsWithCost": 1,
+        "retries": 0,
+        "servedModels": {
+          "google/gemma-4-31B-it": 1
+        }
+      }
+    },
+    "system": {
+      "calls": 1,
+      "callsWithoutUsage": 0,
+      "promptTokens": 962,
+      "outputTokens": 80,
+      "thoughtsTokens": 0,
+      "totalTokens": 1042,
+      "costUsd": 0.00014424,
+      "callsWithCost": 1,
+      "retries": 0,
+      "servedModels": {
+        "google/gemma-4-31B-it": 1
+      }
+    },
+    "evaluation": {
+      "calls": 0,
+      "callsWithoutUsage": 0,
+      "promptTokens": 0,
+      "outputTokens": 0,
+      "thoughtsTokens": 0,
+      "totalTokens": 0,
+      "costUsd": null,
+      "callsWithCost": 0,
+      "retries": 0,
+      "servedModels": {}
+    },
+    "systemTokensPerTurn": 1042,
+    "systemCostUsdPerTurn": 0.00014424
+  }
+}

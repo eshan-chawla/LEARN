@@ -1,0 +1,115 @@
+{
+  "runId": "A2-single_turn_synth-google-gemma-4-31B-it-2026-12-08T20-45-41-a10ea7",
+  "code": {
+    "commit": "8725932c6f3ed20ddd1e2286172b7e5ed21f8197",
+    "dirty": false
+  },
+  "config": "A2",
+  "configFlags": {
+    "rag": "hybrid",
+    "critic": false,
+    "memory": "none"
+  },
+  "model": "glm-flash",
+  "modelId": "google/gemma-4-31B-it",
+  "judgeModel": "gemini-3.5-flash-lite",
+  "judgeModelId": "gemini-3.5-flash-lite",
+  "bench": "single_turn_synth.jsonl",
+  "items": 56,
+  "failed": 0,
+  "infrastructureFailures": 0,
+  "warnings": 1,
+  "criticWired": true,
+  "evaluatorCriticWired": true,
+  "n": 56,
+  "correctness": 0.9888888888888889,
+  "judgeErrors": 0,
+  "citationPrecision": 0.647037037037037,
+  "recallAt5": 0.9555555555555556,
+  "abstentionAccuracy": 1,
+  "abstentionByType": {
+    "in_scope": 1,
+    "out_of_scope": 1,
+    "integrity": 1
+  },
+  "faithfulness": 0.8831012279125486,
+  "latencyP50Ms": 23275,
+  "latencyP95Ms": 65984,
+  "usage": {
+    "turns": 56,
+    "byStage": {
+      "generate": {
+        "calls": 56,
+        "callsWithoutUsage": 0,
+        "promptTokens": 107750,
+        "outputTokens": 9763,
+        "thoughtsTokens": 0,
+        "totalTokens": 117513,
+        "costUsd": 0.0162959,
+        "callsWithCost": 56,
+        "retries": 0,
+        "servedModels": {
+          "google/gemma-4-31B-it": 56
+        }
+      },
+      "judge": {
+        "calls": 45,
+        "callsWithoutUsage": 0,
+        "promptTokens": 13221,
+        "outputTokens": 1751,
+        "thoughtsTokens": 0,
+        "totalTokens": 14972,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0,
+        "servedModels": {
+          "gemini-3.5-flash-lite": 45
+        }
+      },
+      "evalCritic": {
+        "calls": 56,
+        "callsWithoutUsage": 0,
+        "promptTokens": 91132,
+        "outputTokens": 20737,
+        "thoughtsTokens": 0,
+        "totalTokens": 111869,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0,
+        "servedModels": {
+          "gemini-3.5-flash-lite": 56
+        }
+      }
+    },
+    "system": {
+      "calls": 56,
+      "callsWithoutUsage": 0,
+      "promptTokens": 107750,
+      "outputTokens": 9763,
+      "thoughtsTokens": 0,
+      "totalTokens": 117513,
+      "costUsd": 0.0162959,
+      "callsWithCost": 56,
+      "retries": 0,
+      "servedModels": {
+        "google/gemma-4-31B-it": 56
+      }
+    },
+    "evaluation": {
+      "calls": 101,
+      "callsWithoutUsage": 0,
+      "promptTokens": 104353,
+      "outputTokens": 22488,
+      "thoughtsTokens": 0,
+      "totalTokens": 126841,
+      "costUsd": null,
+      "callsWithCost": 0,
+      "retries": 0,
+      "servedModels": {
+        "gemini-3.5-flash-lite": 101
+      }
+    },
+    "systemTokensPerTurn": 2098.4464285714284,
+    "systemCostUsdPerTurn": 0.0002909982142857143
+  }
+}

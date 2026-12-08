@@ -1,0 +1,101 @@
+{
+  "runId": "A0-single_turn_synth-gemini-2.5-flash-lite-2026-12-08T20-13-39-98286f",
+  "code": {
+    "commit": "8725932c6f3ed20ddd1e2286172b7e5ed21f8197",
+    "dirty": false
+  },
+  "config": "A0",
+  "configFlags": {
+    "rag": "none",
+    "critic": false,
+    "memory": "none"
+  },
+  "model": "gemini-2.5-flash-lite",
+  "modelId": "gemini-2.5-flash-lite",
+  "judgeModel": "gemini-3.5-flash-lite",
+  "judgeModelId": "gemini-3.5-flash-lite",
+  "bench": "single_turn_synth.jsonl",
+  "items": 56,
+  "failed": 0,
+  "infrastructureFailures": 0,
+  "warnings": 11,
+  "criticWired": true,
+  "evaluatorCriticWired": true,
+  "n": 56,
+  "correctness": 0.4777777777777778,
+  "judgeErrors": 0,
+  "citationPrecision": null,
+  "recallAt5": 0,
+  "abstentionAccuracy": 1,
+  "abstentionByType": {
+    "in_scope": 1,
+    "out_of_scope": 1,
+    "integrity": 1
+  },
+  "faithfulness": null,
+  "latencyP50Ms": 858,
+  "latencyP95Ms": 1624,
+  "usage": {
+    "turns": 56,
+    "byStage": {
+      "generate": {
+        "calls": 56,
+        "callsWithoutUsage": 0,
+        "promptTokens": 38705,
+        "outputTokens": 8536,
+        "thoughtsTokens": 0,
+        "totalTokens": 47241,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 1,
+        "servedModels": {
+          "gemini-2.5-flash-lite": 56
+        }
+      },
+      "judge": {
+        "calls": 45,
+        "callsWithoutUsage": 0,
+        "promptTokens": 12437,
+        "outputTokens": 1598,
+        "thoughtsTokens": 0,
+        "totalTokens": 14035,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0,
+        "servedModels": {
+          "gemini-3.5-flash-lite": 45
+        }
+      }
+    },
+    "system": {
+      "calls": 56,
+      "callsWithoutUsage": 0,
+      "promptTokens": 38705,
+      "outputTokens": 8536,
+      "thoughtsTokens": 0,
+      "totalTokens": 47241,
+      "costUsd": null,
+      "callsWithCost": 0,
+      "retries": 1,
+      "servedModels": {
+        "gemini-2.5-flash-lite": 56
+      }
+    },
+    "evaluation": {
+      "calls": 45,
+      "callsWithoutUsage": 0,
+      "promptTokens": 12437,
+      "outputTokens": 1598,
+      "thoughtsTokens": 0,
+      "totalTokens": 14035,
+      "costUsd": null,
+      "callsWithCost": 0,
+      "retries": 0,
+      "servedModels": {
+        "gemini-3.5-flash-lite": 45
+      }
+    },
+    "systemTokensPerTurn": 843.5892857142857,
+    "systemCostUsdPerTurn": null
+  }
+}

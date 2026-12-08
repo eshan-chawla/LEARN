@@ -1,0 +1,129 @@
+{
+  "runId": "A3-single_turn_synth-openai-gpt-oss-120b-2026-12-08T20-23-48-ffeed0",
+  "code": {
+    "commit": "8725932c6f3ed20ddd1e2286172b7e5ed21f8197",
+    "dirty": false
+  },
+  "config": "A3",
+  "configFlags": {
+    "rag": "hybrid",
+    "critic": true,
+    "memory": "none"
+  },
+  "model": "glm-flash",
+  "modelId": "openai/gpt-oss-120b",
+  "judgeModel": "gemini-3.5-flash-lite",
+  "judgeModelId": "gemini-3.5-flash-lite",
+  "bench": "single_turn_synth.jsonl",
+  "items": 56,
+  "failed": 0,
+  "infrastructureFailures": 0,
+  "warnings": 19,
+  "criticWired": true,
+  "evaluatorCriticWired": true,
+  "n": 56,
+  "correctness": 0.7333333333333333,
+  "judgeErrors": 0,
+  "citationPrecision": 0.4847222222222223,
+  "recallAt5": 0.9555555555555556,
+  "abstentionAccuracy": 0.8392857142857143,
+  "abstentionByType": {
+    "in_scope": 0.8,
+    "out_of_scope": 1,
+    "integrity": 1
+  },
+  "faithfulness": 0.6757440476190475,
+  "latencyP50Ms": 15654,
+  "latencyP95Ms": 32769,
+  "usage": {
+    "turns": 56,
+    "byStage": {
+      "generate": {
+        "calls": 56,
+        "callsWithoutUsage": 0,
+        "promptTokens": 108595,
+        "outputTokens": 29474,
+        "thoughtsTokens": 0,
+        "totalTokens": 138069,
+        "costUsd": 0.02298007,
+        "callsWithCost": 56,
+        "retries": 0,
+        "servedModels": {
+          "openai/gpt-oss-120b": 56
+        }
+      },
+      "critic": {
+        "calls": 56,
+        "callsWithoutUsage": 0,
+        "promptTokens": 113172,
+        "outputTokens": 128826,
+        "thoughtsTokens": 0,
+        "totalTokens": 241998,
+        "costUsd": 0.09427139999999999,
+        "callsWithCost": 56,
+        "retries": 0,
+        "servedModels": {
+          "openai/gpt-oss-120b": 56
+        }
+      },
+      "judge": {
+        "calls": 45,
+        "callsWithoutUsage": 0,
+        "promptTokens": 14487,
+        "outputTokens": 1641,
+        "thoughtsTokens": 0,
+        "totalTokens": 16128,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0,
+        "servedModels": {
+          "gemini-3.5-flash-lite": 45
+        }
+      },
+      "evalCritic": {
+        "calls": 56,
+        "callsWithoutUsage": 0,
+        "promptTokens": 94098,
+        "outputTokens": 19951,
+        "thoughtsTokens": 0,
+        "totalTokens": 114049,
+        "costUsd": null,
+        "callsWithCost": 0,
+        "retries": 0,
+        "servedModels": {
+          "gemini-3.5-flash-lite": 56
+        }
+      }
+    },
+    "system": {
+      "calls": 112,
+      "callsWithoutUsage": 0,
+      "promptTokens": 221767,
+      "outputTokens": 158300,
+      "thoughtsTokens": 0,
+      "totalTokens": 380067,
+      "costUsd": 0.11725147,
+      "callsWithCost": 112,
+      "retries": 0,
+      "servedModels": {
+        "openai/gpt-oss-120b": 112
+      }
+    },
+    "evaluation": {
+      "calls": 101,
+      "callsWithoutUsage": 0,
+      "promptTokens": 108585,
+      "outputTokens": 21592,
+      "thoughtsTokens": 0,
+      "totalTokens": 130177,
+      "costUsd": null,
+      "callsWithCost": 0,
+      "retries": 0,
+      "servedModels": {
+        "gemini-3.5-flash-lite": 101
+      }
+    },
+    "systemTokensPerTurn": 6786.910714285715,
+    "systemCostUsdPerTurn": 0.0020937762499999998
+  }
+}
