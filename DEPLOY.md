@@ -23,7 +23,7 @@ Browser ──► Vercel (Next.js app + /api routes) ──► Supabase (Postgre
 | 4 | **Google AI Studio** (aistudio.google.com) | yes (rate-limited) | `GEMINI_API_KEY`, used for embeddings and chat | `.env.local`, Vercel, Modal secret `gemini-api-key` |
 | 5 | **Modal** (modal.com) | monthly credits | CLI token (`modal token new`), 3 webhook URLs after deploy | URLs → `.env.local`, Vercel |
 | 6 | **Vercel** (vercel.com) | Hobby | project connected to the GitHub repo | — |
-| 7 | **GLM** (Z.ai or your GLM provider) | your credits | API key, model id, base URL | `.env.local`, Vercel (optional: enables the "GLM Flash" model) |
+| 7 | **OpenAI-compatible host** for open-weight models (Featherless, used for the paper; or Z.ai for GLM) | pay-as-you-go credits | API key, model id, base URL | `.env.local`, Vercel (optional: enables the `glm-flash` slot) |
 | 8 | Webhook secret | — | random string: `openssl rand -hex 32` | `.env.local`, Vercel, Modal secret `modal-webhook-secret` |
 
 ---
@@ -42,9 +42,9 @@ cd learn && cp .env.local.example .env.local
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase `anon` key | app (also at build time) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase `service_role` key, **server only** | upload routes, `npm run graph:seed` |
 | `GEMINI_API_KEY` | Google AI Studio key | Ask AI, tutor, eval |
-| `ASK_AI_CHAT_MODEL` | `gemini-2.5-flash-lite` (default) / `gemini-2.5-flash` / `gemini-2.5-pro` / `glm-flash` | default chat model |
+| `ASK_AI_CHAT_MODEL` | `gemini-2.5-flash-lite` (default) / `gemini-2.5-flash` / `gemini-2.5-pro` / `glm-flash`. Google has served the deprecated `gemini-2.5-flash` with `gemini-3.5-flash-lite` and `gemini-2.5-pro` with `gemini-3.8-flash` since Dec 1, 2026 ([deprecations](https://aistudio.google.com/docs/deprecations)) | default chat model |
 | `GEMINI_CHAT_MODEL` | optional legacy fallback | — |
-| `GLM_API_KEY`, `GLM_MODEL_ID`, `GLM_BASE_URL` | GLM credentials; base URL defaults to `https://api.z.ai/api/paas/v4` | the `glm-flash` model only |
+| `GLM_API_KEY`, `GLM_MODEL_ID`, `GLM_BASE_URL` | credentials for any OpenAI-compatible host; base URL defaults to `https://api.z.ai/api/paas/v4`. The paper used `GLM_BASE_URL=https://api.featherless.ai/v1` with `GLM_MODEL_ID=google/gemma-4-31B-it` or `openai/gpt-oss-120b` | the `glm-flash` model only |
 | `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_RECORDINGS_BUCKET` | IAM user + bucket from §3.2 | PDF/video upload and viewing |
 | `MODAL_WEBHOOK_URL` | `https://<workspace>--pdf-processor-process-pdf-webhook.modal.run` | PDF processing |
 | `MODAL_VIDEO_WEBHOOK_URL` | `https://<workspace>--pdf-processor-process-video-webhook.modal.run` | video processing |
@@ -154,7 +154,7 @@ curl -s "$GLM_BASE_URL/chat/completions" -H "Authorization: Bearer $GLM_API_KEY"
 ```
 - Expected: `choices[0].message.content` is JSON, and `usage` has token counts (Featherless pay-as-you-go also returns `usage.cost`, which the eval runners record).
 - If the host rejects `response_format` (HTTP 400), set `GLM_JSON_MODE=off`: every tutor call would otherwise fail. The tutor's parsers accept fenced or plain JSON.
-- Inline `<think>…</think>` reasoning from reasoning models is stripped before parsing, but prefer an instruct (non-reasoning) model.
+- Inline `<think>…</think>` reasoning is stripped before parsing. Reasoning models that return their reasoning in a separate field also work (gpt-oss-120b on Featherless did in the paper), but their reasoning tokens are billed as output and add latency.
 
 ### 3.7 First run: class, lectures, concept graph
 1. Open the app, sign up, then in the Supabase SQL Editor run:
@@ -197,14 +197,16 @@ Local development uses the same Supabase, S3, Qdrant and Modal services as produ
 cd learn
 npm run graph:build                                   # merge data/concept_graph parts → dl_course.json
 npm run eval:single -- --config A1 --bench single_turn_synth.jsonl --items st-s-001   # smoke test: one item
-npm run eval:single -- --config A0 --bench single_turn_synth.jsonl [--model gemini-2.5-pro]   # A0 | A1 | A2 | A3
-npm run eval:traj -- --memory all --rag none --sim scripted --seed 1 --run-id <id>   # M0–M2 on all personas
+npm run eval:single -- --config A0 --bench single_turn_synth.jsonl [--model glm-flash]   # A0 | A1 | A2 | A3
+npm run eval:traj -- --memory all --rag none --sim scripted --seed 1 --run-id <id>   # M0–M2 on all personas (--rag hybrid: E4)
 npm run eval:quiz                                     # offline quiz simulation, no model calls
 cd .. && pip install -r analysis/requirements.txt && python3 paper/scripts/make_report_assets.py   # → paper/generated, paper/figures
 ```
 
 - Outputs go to `results/single_turn/<run-id>.jsonl` and `results/trajectories/<run-id>.jsonl`, each with a `.summary.json`. Commit them; the paper's numbers must come from these files. The report script reads the runs pinned at its top, so a new run changes the paper only when you pin it.
-- `--model` takes `gemini-2.5-flash-lite` (default), `gemini-2.5-flash`, `gemini-2.5-pro` or `glm-flash`; an unknown id is an error. Rows record tokens per stage, and the summary records the resolved model id (`GLM_MODEL_ID` for `glm-flash`). For Gemini Pro or a slow open-weight host, raise `ASK_AI_TIMEOUT_MS` (e.g. `ASK_AI_TIMEOUT_MS=90000 npm run eval:single -- ...`). Model calls are retried up to 3 times on 429, 5xx and timeouts.
+- `--model` takes `gemini-2.5-flash-lite` (default), `gemini-2.5-flash`, `gemini-2.5-pro` or `glm-flash`; an unknown id is an error. The judge defaults to `gemini-3.5-flash-lite` (`--judge-model`). For an open-weight model, set the model inline: `GLM_MODEL_ID=openai/gpt-oss-120b npm run eval:single -- --model glm-flash ...` (an inline variable wins over `.env.local`).
+- Rows record tokens per stage and the model the provider reported serving each call; summaries record the resolved model id, the commit and whether the tree was dirty. Check `usage.system.servedModels` after a run: Google silently serves deprecated names with newer models. Commit your code before a run you intend to report.
+- For a slow open-weight host, raise `ASK_AI_TIMEOUT_MS` (the paper used 120000 for Gemini and 180000 for Featherless). Model calls are retried up to 3 times on 429, 5xx and timeouts. Keep parallel runs few: seven at once tripped the Gemini project's spending-cap throttle.
 - A2/A3 and `--rag hybrid` need the hybrid collection layout (already in place) and `EVAL_CLASS_ID`. A0 and `--rag none` need only `GEMINI_API_KEY`.
 - Node 22.12 or newer is required (vitest can't load its config on older versions).
 
@@ -219,7 +221,7 @@ cd .. && pip install -r analysis/requirements.txt && python3 paper/scripts/make_
 | Tutor returns 409 | two tabs sent at once; resend |
 | Retrieval step fails with "Hybrid retrieval was requested but the webhook did not serve it" | the deployed Modal app is older than the hybrid-retrieval code; redeploy `modal/app.py` from `main` |
 | First hybrid request after a while times out | the container downloads the BM25 model on a cold start; retry, or bake the model into the Modal image |
-| Tutor often replies "I can't give a well-supported answer…" to course questions | the Critic abstains when the reply has no `[n]` citations (known issue, see the pilot results in `README.md`) |
+| Tutor often replies "I can't give a well-supported answer…" to course questions | the Critic abstains when no claim is supported by the excerpts it cites. Citations are attributed in code since Dec 3; a model that cites rarely (gpt-oss-120b in the paper, Sec. V-F) still triggers it |
 | Eval run prints "API key not valid" on every turn | `GEMINI_API_KEY` in `learn/.env.local` is stale; it is separate from the one in Vercel |
 | "Draft with AI" or "Generate questions" does nothing | `MODAL_AUTHORING_WEBHOOK_URL` is missing, or 07/08 SQL hasn't been run |
 | Every request fails after a week of inactivity | the Supabase project is paused; restore it in the dashboard |
